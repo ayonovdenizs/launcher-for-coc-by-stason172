@@ -55,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=True,
     )
+    parser.add_argument("--smoke-test", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--language", choices=("ru", "en"), help="язык интерфейса / UI language")
     parser.add_argument("--version", action="store_true", help="показать версию и выйти")
     parser.add_argument(
@@ -104,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     if options.check_config:
         return _check_config(game_dir, options.config)
 
-    return _run_gui(game_dir, options.config)
+    return _run_gui(game_dir, options.config, smoke_test=options.smoke_test)
 
 
 def _create_config(game_dir: Path, target: str) -> int:
@@ -135,7 +136,7 @@ def _check_config(game_dir: Path, explicit: str | None) -> int:
     return EXIT_OK
 
 
-def _run_gui(game_dir: Path, explicit: str | None) -> int:
+def _run_gui(game_dir: Path, explicit: str | None, *, smoke_test: bool = False) -> int:
     """Обычный запуск: лог, конфиг, окно, цикл событий."""
     log_path = setup_logging(game_dir)
     LOGGER.info("Запуск лаунчера %s", app_version())
@@ -159,7 +160,12 @@ def _run_gui(game_dir: Path, explicit: str | None) -> int:
     window = LauncherWindow(config)
     window.show()
     window.fade_in()
-    window.start_update_check()
+    if smoke_test:
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(100, lambda: app.exit(1 if window.grab().isNull() else 0))
+    else:
+        window.start_update_check()
     return app.exec()
 
 

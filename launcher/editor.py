@@ -258,4 +258,8 @@ def main():
     app.setStyleSheet(stylesheet())
     window = create_editor()
     window.show()
+    if "--smoke-test" in sys.argv:
+        from PySide6.QtCore import QTimer
+
+        QTimer.singleShot(100, lambda: app.exit(1 if window.grab().isNull() else 0))
     return app.exec()

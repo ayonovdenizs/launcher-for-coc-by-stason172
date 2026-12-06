@@ -88,6 +88,14 @@ jobs:
           cp config.launcher dist/config.launcher
           cd dist && sha256sum "${{ inputs.exe-name }}.exe" > SHA256SUMS.txt
 
+      - name: Smoke-тест собранного лаунчера
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COC_NO_UPDATE_CHECK: "1"
+        run: |
+          $process = Start-Process -FilePath "dist/${{ inputs.exe-name }}.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Launcher smoke test failed: $($process.ExitCode)" }
+
       - name: Загрузить артефакт
         uses: actions/upload-artifact@v4
         with:
@@ -130,6 +138,14 @@ jobs:
           cp docs/MOD_AUTHORS.md dist-editor/MOD_AUTHORS.md
           cd dist-editor
           sha256sum Launcher-Config-Editor.exe > SHA256SUMS-editor.txt
+
+      - name: Smoke-тест собранного редактора
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COC_NO_UPDATE_CHECK: "1"
+        run: |
+          $process = Start-Process -FilePath "dist-editor/Launcher-Config-Editor.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Editor smoke test failed: $($process.ExitCode)" }
 
       - name: Загрузить отдельный артефакт редактора
         uses: actions/upload-artifact@v4
