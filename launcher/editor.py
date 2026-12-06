@@ -10,32 +10,77 @@ from .config import example_config_text, loads_jsonc, parse_config
 
 
 def main():
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
         QFileDialog,
         QFormLayout,
+        QFrame,
         QHBoxLayout,
+        QLabel,
         QLineEdit,
         QMainWindow,
         QMessageBox,
         QPlainTextEdit,
         QPushButton,
         QVBoxLayout,
-        QWidget,
     )
+
+    from . import app_version
+    from .paths import resource_path
+    from .ui.editor_style import EditorBackdrop, stylesheet
+    from .ui.main_window import _TitleBar
+    from .ui.widgets import TitleBarButton
 
     class Editor(QMainWindow):
         def __init__(self):
             super().__init__()
             self.path = None
             self.setWindowTitle("Launcher Config Editor — отдельное приложение")
-            self.resize(900, 740)
-            panel = QWidget()
+            self.resize(960, 820)
+            self.setMinimumSize(760, 680)
+            self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+            self.setWindowIcon(QIcon(str(resource_path("assets", "icon.ico"))))
+            panel = EditorBackdrop()
             self.setCentralWidget(panel)
             layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 12)
+            layout.setSpacing(12)
+            titlebar = _TitleBar(self)
+            titlebar.layout().addWidget(QLabel("LAUNCHER  /  CONFIG EDITOR"))
+            titlebar.layout().addStretch()
+            minimize = TitleBarButton("minimize")
+            minimize.clicked.connect(self.showMinimized)
+            close = TitleBarButton("close")
+            close.clicked.connect(self.close)
+            titlebar.layout().addWidget(minimize)
+            titlebar.layout().addWidget(close)
+            layout.addWidget(titlebar)
+
+            body = QVBoxLayout()
+            body.setContentsMargins(24, 0, 24, 0)
+            body.setSpacing(12)
+            layout.addLayout(body)
+            kicker = QLabel("ИНСТРУМЕНТЫ АВТОРА СБОРКИ")
+            kicker.setObjectName("heroKicker")
+            body.addWidget(kicker)
+            heading = QLabel("Редактор конфигурации")
+            heading.setObjectName("heroTitle")
+            body.addWidget(heading)
+            subtitle = QLabel("Настройте свой лаунчер — без изменения исходного кода.")
+            subtitle.setObjectName("heroSubtitle")
+            body.addWidget(subtitle)
+            self.file_label = QLabel("Новый config.launcher")
+            self.file_label.setObjectName("status")
+            self.file_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self.file_label.setWordWrap(True)
+            body.addWidget(self.file_label)
             bar = QHBoxLayout()
-            layout.addLayout(bar)
+            bar.setSpacing(8)
+            body.addLayout(bar)
             for title, callback in [
                 ("Новый / New", self.new),
                 ("Открыть / Open", self.open),
@@ -43,21 +88,53 @@ def main():
                 ("Сохранить как / Save as", self.save),
             ]:
                 button = QPushButton(title)
+                if callback == self.save:
+                    button.setObjectName("primaryAction")
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(lambda checked=False, cb=callback: self.guard(cb))
                 bar.addWidget(button)
+            card = QFrame()
+            card.setObjectName("editorCard")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(16, 14, 16, 16)
+            section = QLabel("ОСНОВНЫЕ ПАРАМЕТРЫ")
+            section.setObjectName("sectionTitle")
+            card_layout.addWidget(section)
             form = QFormLayout()
-            layout.addLayout(form)
+            form.setSpacing(10)
+            card_layout.addLayout(form)
+            body.addWidget(card)
             self.fields = {}
             for key in ["name", "saves_path", "logs_path"]:
                 field = QLineEdit()
                 self.fields[key] = field
-                form.addRow(key, field)
+                labels = {
+                    "name": "Название лаунчера",
+                    "saves_path": "Папка сохранений",
+                    "logs_path": "Папка логов",
+                }
+                field.setToolTip(key)
+                field.setClearButtonEnabled(True)
+                form.addRow(labels[key], field)
             self.language = QComboBox()
             self.language.addItems(["ru", "en"])
-            form.addRow("language", self.language)
+            form.addRow("Язык интерфейса", self.language)
+            section = QLabel("ДОПОЛНИТЕЛЬНЫЕ ПАРАМЕТРЫ  /  JSONC")
+            section.setObjectName("sectionTitle")
+            body.addWidget(section)
             self.text = QPlainTextEdit()
             self.text.setPlaceholderText("JSONC: options, game, assets, update…")
-            layout.addWidget(self.text)
+            body.addWidget(self.text, 1)
+            note = QLabel(
+                "Перед сохранением конфиг проверяется. Комментарии не сохраняются; предыдущий файл копируется в .bak."
+            )
+            note.setObjectName("heroSubtitle")
+            note.setWordWrap(True)
+            body.addWidget(note)
+            footer = QLabel(f"Launcher Config Editor  ·  {app_version()}  ·  stason172")
+            footer.setObjectName("footer")
+            footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            body.addWidget(footer)
             self.new()
 
         def guard(self, callback):
@@ -95,6 +172,7 @@ def main():
                 return
             self.path = None
             self.load(example_config_text())
+            self.file_label.setText("Новый config.launcher")
 
         def open(self):
             if not self.confirm():
@@ -106,6 +184,7 @@ def main():
                 text = Path(path).read_text(encoding="utf-8-sig")
                 self.load(text)
                 self.path = Path(path)
+                self.file_label.setText(str(self.path))
 
         def data(self):
             data = loads_jsonc(self.text.toPlainText())
@@ -140,6 +219,7 @@ def main():
             )
             temporary.replace(target)
             self.path = target
+            self.file_label.setText(str(target))
             QMessageBox.information(self, "Save", "OK — config.launcher.bak contains previous file")
 
         def closeEvent(self, event):
@@ -149,6 +229,8 @@ def main():
                 event.ignore()
 
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+    app.setStyleSheet(stylesheet())
     window = Editor()
     window.show()
     return app.exec()

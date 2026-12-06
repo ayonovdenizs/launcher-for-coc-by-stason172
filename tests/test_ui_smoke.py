@@ -258,3 +258,17 @@ def test_status_hint_from_config(window: LauncherWindow) -> None:
     assert window._status.text() == "Выберите режим"
     assert app_version()
     assert ACTION_URL in {option.action for option in window.config.options}
+
+
+def test_editor_uses_launcher_theme(application):
+    from launcher.ui.editor_style import EditorBackdrop, stylesheet
+
+    panel = EditorBackdrop()
+    panel.resize(960, 820)
+    panel.show()
+    QCoreApplication.processEvents()
+    assert not panel.backdrop.isNull()
+    assert not panel.grab().isNull()
+    assert theme.ACCENT_LIGHT in stylesheet()
+    assert "QPushButton#primaryAction" in stylesheet()
+    panel.close()
