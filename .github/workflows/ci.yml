@@ -69,4 +69,26 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           COC_NO_UPDATE_CHECK: "1"
-        run: python -m pytest -q
+        run: python -m pytest -q --junitxml=build/pytest.xml
+
+      - name: Показать ошибки тестов в аннотациях
+        if: always()
+        shell: python
+        run: |
+          import pathlib, xml.etree.ElementTree as ET
+          path = pathlib.Path("build/pytest.xml")
+          if path.exists():
+              for case in ET.parse(path).iter("testcase"):
+                  for kind in ("failure", "error"):
+                      for issue in case.findall(kind):
+                          message = (case.get("name", "") + "\n" + (issue.text or issue.get("message", "")))
+                          message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                          print("::error::" + message)
+
+      - name: Отчёт тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-${{ matrix.python-version }}-${{ github.run_id }}
+          path: build/pytest.xml
+          if-no-files-found: ignore
