@@ -131,3 +131,37 @@ def test_version_resource_template_is_valid_python() -> None:
 
     assert "StringStruct" in calls
     assert "1.2.3" in rendered
+
+
+def test_editor_is_a_separate_executable() -> None:
+    tree = ast.parse((ROOT / "editor.spec").read_text(encoding="utf-8"))
+    exe_calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "EXE"
+    ]
+    assert len(exe_calls) == 1
+    assert any(
+        keyword.arg == "name"
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value == "Launcher-Config-Editor"
+        for keyword in exe_calls[0].keywords
+    )
+    assert (ROOT / "config_editor.py").is_file()
+    assert "config_editor.py" not in spec_text()
+
+
+def test_windows_build_uploads_editor_separately() -> None:
+    workflow = (ROOT / ".github/workflows/build-windows.yml").read_text(encoding="utf-8")
+    assert "pyinstaller launcher.spec" in workflow
+    assert "pyinstaller editor.spec" in workflow
+    assert "name: ${{ inputs.artifact-name }}-editor" in workflow
+    assert "dist-editor/Launcher-Config-Editor.exe" in workflow
+    assert "sha256sum Launcher-Config-Editor.exe > SHA256SUMS-editor.txt" in workflow
+
+
+def test_release_includes_editor_artifact() -> None:
+    workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert "name: release-exe-editor" in workflow
+    assert "dist/*.exe" in workflow
+    assert "dist/SHA256SUMS-editor.txt" in workflow
