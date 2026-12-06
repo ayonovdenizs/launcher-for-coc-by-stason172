@@ -17,6 +17,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QFont,
     QIcon,
+    QImageReader,
     QKeyEvent,
     QLinearGradient,
     QPainter,
@@ -101,7 +102,9 @@ class LauncherWindow(QWidget):
         if path is None:
             LOGGER.warning("Фоновый арт не найден — окно останется тёмным")
             return
-        pixmap = QPixmap(str(path))
+        reader = QImageReader(str(path))
+        reader.setDecideFormatFromContent(True)
+        pixmap = QPixmap.fromImage(reader.read())
         if pixmap.isNull():
             LOGGER.warning("Не удалось прочитать фоновый арт: %s", path)
             return

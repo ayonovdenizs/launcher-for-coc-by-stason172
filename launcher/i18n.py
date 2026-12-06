@@ -268,36 +268,16 @@ def install_qt_translation():
     if app is None:
         return
 
-    class StandardTranslator(QTranslator):
-        def translate(self, context, source_text, disambiguation=None, n=-1):
-            if _language != "ru":
-                return ""
-            return {
-                "&Yes": "&Да",
-                "&No": "&Нет",
-                "OK": "ОК",
-                "Cancel": "Отмена",
-                "&Cancel": "О&тмена",
-                "Close": "Закрыть",
-                "&Close": "&Закрыть",
-                "Open": "Открыть",
-                "&Open": "&Открыть",
-                "Save": "Сохранить",
-                "&Save": "&Сохранить",
-                "Save As": "Сохранить как",
-                "All Files (*)": "Все файлы (*)",
-                "Look in:": "Папка:",
-                "File name:": "Имя файла:",
-                "Files of type:": "Тип файлов:",
-                "Show Details...": "Подробности...",
-                "Hide Details...": "Скрыть подробности...",
-            }.get(source_text, "")
+    from PySide6.QtCore import QLibraryInfo
 
     previous = getattr(app, "_launcher_translator", None)
     if previous:
         app.removeTranslator(previous)
-    app._launcher_translator = StandardTranslator(app)
-    app.installTranslator(app._launcher_translator)
+    app._launcher_translator = QTranslator(app)
+    if _language == "ru":
+        directory = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+        if app._launcher_translator.load("qtbase_ru", directory):
+            app.installTranslator(app._launcher_translator)
 
 
 TEMPLATES.update(
