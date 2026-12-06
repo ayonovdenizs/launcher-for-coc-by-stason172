@@ -818,8 +818,12 @@ def parse_config(
             mapping.get("options"), game=game, update=update, path=path, warnings=warnings
         ),
         language=language,
-        saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="_appdata_/savedgames"),
-        logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="_appdata_/logs"),
+        saves_path=_string(
+            mapping.get("saves_path"), "saves_path", path=path, default="_appdata_/savedgames"
+        ),
+        logs_path=_string(
+            mapping.get("logs_path"), "logs_path", path=path, default="_appdata_/logs"
+        ),
         warnings=tuple(warnings),
     )
 
