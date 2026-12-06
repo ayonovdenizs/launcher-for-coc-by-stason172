@@ -8,7 +8,7 @@
 и отдельный `Launcher-Config-Editor.exe`, затем создаёт GitHub Release
 с описанием из этого файла.
 
-## [Unreleased]
+## [1.3.0] — 2026-12-06
 
 ### Добавлено
 

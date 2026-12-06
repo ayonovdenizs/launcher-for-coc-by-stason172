@@ -3,7 +3,7 @@ name: Release
 # Официальный релиз: поставьте тег версии — CI соберёт .exe, посчитает
 # контрольную сумму и создаст GitHub Release с описанием из CHANGELOG.md.
 #
-#   git tag v1.2.0 && git push origin v1.2.0
+#   git tag v1.3.0 && git push origin v1.3.0
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Существующий тег версии, например v1.2.0"
+        description: "Существующий тег версии, например v1.3.0"
         required: true
 
 permissions:
