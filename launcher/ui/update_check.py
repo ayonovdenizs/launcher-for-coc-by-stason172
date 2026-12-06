@@ -40,8 +40,11 @@ class UpdateChecker(QThread):
 
         from ..self_update import cached_release
         from ..updates import is_newer
+
         directory = getattr(self.parent(), "game_dir", Path.home())
-        release = cached_release(directory / ".launcher-cache" / "releases.json", self._repo, self._timeout)
+        release = cached_release(
+            directory / ".launcher-cache" / "releases.json", self._repo, self._timeout
+        )
         return release if release and is_newer(release.version, version) else None
 
     def run(self) -> None:

@@ -83,6 +83,7 @@ class LauncherWindow(QWidget):
         self._load_backdrop()
         self._build_ui()
         from .localization import apply_language
+
         apply_language(self, config.language)
         self._apply_size()
         self._center_on_screen()
@@ -433,6 +434,7 @@ class LauncherWindow(QWidget):
 
     def _show_tools(self):
         from .tools import ToolsDialog
+
         ToolsDialog(self.config, self).exec()
 
     def _on_release_found(self, release: ReleaseInfo) -> None:
