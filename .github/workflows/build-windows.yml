@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: "Версия для ресурса .exe (например, 1.2.0). Пусто — из launcher/__init__.py"
+        description: "Версия для ресурса .exe (например, 1.3.0). Пусто — из launcher/__init__.py"
         type: string
         required: false
         default: ""
