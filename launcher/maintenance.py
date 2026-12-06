@@ -83,6 +83,7 @@ def restore_saves(archive: Path, target: Path, backups: Path) -> None:
 
 
 def diagnostics(config, output: Path) -> Path:
+    from .fsgame import resolve_game_folder
     from .runner import missing_required_files
 
     report = {
@@ -91,6 +92,8 @@ def diagnostics(config, output: Path) -> Path:
         "python": sys.version,
         "game_dir": str(config.game_dir),
         "config": str(config.path),
+        "saves_path": str(resolve_game_folder(config.saves_path, config.game_dir, "saves")),
+        "logs_path": str(resolve_game_folder(config.logs_path, config.game_dir, "logs")),
         "warnings": config.warnings,
         "free_bytes": shutil.disk_usage(config.game_dir).free,
         "missing_files": missing_required_files(config.game_dir, config.game.required_files),

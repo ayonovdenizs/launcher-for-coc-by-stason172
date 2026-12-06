@@ -171,8 +171,8 @@ class LauncherConfig:
     update: UpdateConfig = field(default_factory=UpdateConfig)
     options: tuple[LaunchOption, ...] = ()
     language: str = "ru"
-    saves_path: str = "_appdata_/savedgames"
-    logs_path: str = "_appdata_/logs"
+    saves_path: str = "auto"
+    logs_path: str = "auto"
     warnings: tuple[str, ...] = ()
 
     @property
@@ -328,7 +328,20 @@ def expand_path(value: str, base: Path) -> Path:
     """Развернуть путь из конфига: ``~``, переменные окружения, база — папка игры."""
     from .variables import expand_variables
 
-    expanded = os.path.expanduser(expand_env(expand_variables(str(value), base)))
+    value = expand_variables(str(value), base)
+    alias = re.match(r"^(\$[A-Za-z0-9_]+\$)(?:[/\\](.*))?$", value)
+    if alias:
+        from .fsgame import resolve_alias
+
+        try:
+            root = resolve_alias(base, alias.group(1))
+            suffix = (alias.group(2) or "").replace("\\", os.sep)
+            return root / suffix if suffix else root
+        except (OSError, ValueError, UnicodeError):
+            # Leave unknown aliases to regular path/env handling; missing paths
+            # are reported by the action layer rather than crashing the UI.
+            pass
+    expanded = os.path.expanduser(expand_env(value))
     path = Path(expanded)
     return path if path.is_absolute() else base / path
 
@@ -818,12 +831,8 @@ def parse_config(
             mapping.get("options"), game=game, update=update, path=path, warnings=warnings
         ),
         language=language,
-        saves_path=_string(
-            mapping.get("saves_path"), "saves_path", path=path, default="_appdata_/savedgames"
-        ),
-        logs_path=_string(
-            mapping.get("logs_path"), "logs_path", path=path, default="_appdata_/logs"
-        ),
+        saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="auto"),
+        logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="auto"),
         warnings=tuple(warnings),
     )
 

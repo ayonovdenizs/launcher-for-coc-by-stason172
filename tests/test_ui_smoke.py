@@ -272,3 +272,87 @@ def test_editor_uses_launcher_theme(application):
     assert theme.ACCENT_LIGHT in stylesheet()
     assert "QPushButton#primaryAction" in stylesheet()
     panel.close()
+
+
+def test_editor_forms_cover_config_and_options(application, tmp_path):
+    from launcher.config import example_config_text, loads_jsonc, parse_config
+    from launcher.ui.config_form import ConfigForm
+
+    form = ConfigForm(lambda: tmp_path)
+    original = loads_jsonc(example_config_text())
+    form.load(original)
+    assert form.data() == original
+    form.sections[0].inputs["name"].setText("Test mod")
+    form.sections[1].inputs["window.width"].setValue(600)
+    form.sections[2].inputs["game.executable"].setText("bin/game.exe")
+    form.add_option()
+    form.option_fields.inputs["title"].setText("Website")
+    action = form.option_fields.inputs["action"]
+    action.setCurrentIndex(action.findData("url"))
+    form.option_fields.inputs["url"].setText("https://github.com")
+    data = form.data()
+    assert data["name"] == "Test mod"
+    assert data["window"]["width"] == 600
+    assert data["game"]["executable"] == "bin/game.exe"
+    assert data["options"][-1]["url"] == "https://github.com"
+    parse_config(data, game_dir=tmp_path)
+    form.move(-1)
+    assert form.data()["options"][-2]["title"] == "Website"
+    form.duplicate()
+    assert form.data()["options"][-1]["title"] == "Website (копия)"
+    form.remove()
+    assert len(form.data()["options"]) == len(original["options"]) + 1
+
+
+def test_editor_document_modes_and_save(application, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from launcher.config import loads_jsonc
+    from launcher.editor import create_editor
+
+    window = create_editor()
+    source = '// Keep this comment\n{"game":{"executable":"g.exe"},"options":[{"title":"Play"}]}\n'
+    window.load(source)
+    assert window.document() == source
+    window.form.sections[0].inputs["name"].setText("My mod")
+    window.mode.setCurrentIndex(1)
+    assert loads_jsonc(window.text.toPlainText())["name"] == "My mod"
+    window.text.setPlainText(window.text.toPlainText().replace("My mod", "Other mod"))
+    window.mode.setCurrentIndex(0)
+    assert window.form.sections[0].inputs["name"].text() == "Other mod"
+    target = tmp_path / "config.launcher"
+    target.write_text(source, encoding="utf-8")
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **kw: (str(target), ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **kw: None)
+    window.save()
+    assert "// Keep this comment" in target.read_text(encoding="utf-8")
+    assert target.with_name("config.launcher.bak").read_text(encoding="utf-8") == source
+    assert window.confirm() is True
+    window.close()
+
+
+def test_tools_theme_and_auto_folders(application, simple_config, monkeypatch):
+    from dataclasses import replace
+
+    from PySide6.QtWidgets import QMessageBox
+
+    from launcher.ui.tools import ToolsDialog
+
+    config = replace(simple_config, saves_path="auto", logs_path="auto")
+    (config.game_dir / "fsgame.ltx").write_text(
+        "$app_data_root$ = true|false|$fs_root$|userdata\\\n"
+        "$logs$ = true|false|$app_data_root$|logs\\\n"
+        "$game_saves$ = true|false|$app_data_root$|savedgames\\\n"
+    )
+    dialog = ToolsDialog(config)
+    assert dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert dialog.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    assert dialog.saves == config.game_dir / "userdata" / "savedgames"
+    seen = []
+    monkeypatch.setattr(QMessageBox, "about", lambda *args: seen.append(args[-1]))
+    dialog.about()
+    assert "AyonovDenizs" in seen[0]
+    dialog.show()
+    QCoreApplication.processEvents()
+    assert not dialog.grab().isNull()
+    dialog.close()

@@ -2,35 +2,32 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
-from .config import example_config_text, loads_jsonc, parse_config
+from .config import loads_jsonc, parse_config
+from .editor_document import new_document, patch_document
 
 
-def main():
+def create_editor():
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import (
-        QApplication,
-        QComboBox,
         QFileDialog,
-        QFormLayout,
-        QFrame,
         QHBoxLayout,
         QLabel,
-        QLineEdit,
         QMainWindow,
         QMessageBox,
         QPlainTextEdit,
         QPushButton,
+        QTabWidget,
         QVBoxLayout,
     )
 
-    from . import app_version
+    from . import AUTHOR, app_version
     from .paths import resource_path
-    from .ui.editor_style import EditorBackdrop, stylesheet
+    from .ui.config_form import ConfigForm
+    from .ui.editor_style import EditorBackdrop
     from .ui.main_window import _TitleBar
     from .ui.widgets import TitleBarButton
 
@@ -93,45 +90,22 @@ def main():
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(lambda checked=False, cb=callback: self.guard(cb))
                 bar.addWidget(button)
-            card = QFrame()
-            card.setObjectName("editorCard")
-            card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(16, 14, 16, 16)
-            section = QLabel("ОСНОВНЫЕ ПАРАМЕТРЫ")
-            section.setObjectName("sectionTitle")
-            card_layout.addWidget(section)
-            form = QFormLayout()
-            form.setSpacing(10)
-            card_layout.addLayout(form)
-            body.addWidget(card)
-            self.fields = {}
-            for key in ["name", "saves_path", "logs_path"]:
-                field = QLineEdit()
-                self.fields[key] = field
-                labels = {
-                    "name": "Название лаунчера",
-                    "saves_path": "Папка сохранений",
-                    "logs_path": "Папка логов",
-                }
-                field.setToolTip(key)
-                field.setClearButtonEnabled(True)
-                form.addRow(labels[key], field)
-            self.language = QComboBox()
-            self.language.addItems(["ru", "en"])
-            form.addRow("Язык интерфейса", self.language)
-            section = QLabel("ДОПОЛНИТЕЛЬНЫЕ ПАРАМЕТРЫ  /  JSONC")
-            section.setObjectName("sectionTitle")
-            body.addWidget(section)
+            self.mode = QTabWidget()
+            self.form = ConfigForm(lambda: self.path.parent if self.path else Path.cwd())
+            self.mode.addTab(self.form, "Конструктор")
             self.text = QPlainTextEdit()
-            self.text.setPlaceholderText("JSONC: options, game, assets, update…")
-            body.addWidget(self.text, 1)
+            self.text.setPlaceholderText("Дополнительный режим редактирования исходного JSONC")
+            self.mode.addTab(self.text, "Исходный JSONC")
+            self.mode.currentChanged.connect(self.switch_mode)
+            self.previous_mode = 0
+            body.addWidget(self.mode, 1)
             note = QLabel(
-                "Перед сохранением конфиг проверяется. Комментарии не сохраняются; предыдущий файл копируется в .bak."
+                "Настройте поля и кнопки во вкладках конструктора. Комментарии сохраняются; предыдущий файл копируется в .bak."
             )
             note.setObjectName("heroSubtitle")
             note.setWordWrap(True)
             body.addWidget(note)
-            footer = QLabel(f"Launcher Config Editor  ·  {app_version()}  ·  stason172")
+            footer = QLabel(f"Launcher Config Editor  ·  {app_version()}  ·  {AUTHOR}")
             footer.setObjectName("footer")
             footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
             body.addWidget(footer)
@@ -144,6 +118,13 @@ def main():
                 QMessageBox.warning(self, "Error", str(exc))
 
         def confirm(self):
+            if not hasattr(self, "source"):
+                return True
+            try:
+                if self.data()[0] == self.saved_data and self.document() == self.saved_source:
+                    return True
+            except Exception:
+                pass
             return (
                 QMessageBox.question(
                     self, "Editor", "Отбросить несохранённые изменения? / Discard unsaved changes?"
@@ -153,25 +134,44 @@ def main():
 
         def load(self, text):
             data = loads_jsonc(text)
-            for key, field in self.fields.items():
-                field.setText(
-                    data.get(
-                        key,
-                        {"saves_path": "_appdata_/savedgames", "logs_path": "_appdata_/logs"}.get(
-                            key, "Лаунчер"
-                        ),
+            parse_config(
+                data, path=self.path, game_dir=self.path.parent if self.path else Path.cwd()
+            )
+            self.form.load(data)
+            self.source = text
+            self.text.setPlainText(text)
+            self.saved_data = data
+            self.saved_source = text
+
+        def switch_mode(self, index):
+            try:
+                if index == 1:
+                    self.source = patch_document(self.source, self.form.data())
+                    self.text.setPlainText(self.source)
+                else:
+                    data = loads_jsonc(self.text.toPlainText())
+                    parse_config(
+                        data, path=self.path, game_dir=self.path.parent if self.path else Path.cwd()
                     )
-                )
-            self.language.setCurrentText(data.get("language", "ru"))
-            for key in [*self.fields, "language"]:
-                data.pop(key, None)
-            self.text.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
+                    self.source = self.text.toPlainText()
+                    self.form.load(data)
+                self.previous_mode = index
+            except Exception as exc:
+                self.mode.blockSignals(True)
+                self.mode.setCurrentIndex(self.previous_mode)
+                self.mode.blockSignals(False)
+                QMessageBox.warning(self, "Ошибка JSONC", str(exc))
+
+        def document(self):
+            if self.mode.currentIndex() == 1:
+                return self.text.toPlainText()
+            return patch_document(self.source, self.form.data())
 
         def new(self):
-            if self.text.toPlainText() and not self.confirm():
+            if hasattr(self, "source") and not self.confirm():
                 return
             self.path = None
-            self.load(example_config_text())
+            self.load(new_document())
             self.file_label.setText("Новый config.launcher")
 
         def open(self):
@@ -187,9 +187,7 @@ def main():
                 self.file_label.setText(str(self.path))
 
         def data(self):
-            data = loads_jsonc(self.text.toPlainText())
-            data.update({key: field.text() for key, field in self.fields.items()})
-            data["language"] = self.language.currentText()
+            data = loads_jsonc(self.document())
             config = parse_config(
                 data, path=self.path, game_dir=self.path.parent if self.path else Path.cwd()
             )
@@ -202,7 +200,7 @@ def main():
         def save(self):
             data, _ = self.data()
             path, _ = QFileDialog.getSaveFileName(
-                self, "Save (comments are not preserved)", str(self.path or "config.launcher")
+                self, "Сохранить config.launcher", str(self.path or "config.launcher")
             )
             if not path:
                 return
@@ -214,11 +212,10 @@ def main():
 
                 shutil.copy2(target, target.with_name(target.name + ".bak"))
             temporary = target.with_name(target.name + ".tmp")
-            temporary.write_text(
-                json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            temporary.write_text(self.document(), encoding="utf-8")
             temporary.replace(target)
             self.path = target
+            self.load(self.document())
             self.file_label.setText(str(target))
             QMessageBox.information(self, "Save", "OK — config.launcher.bak contains previous file")
 
@@ -228,9 +225,17 @@ def main():
             else:
                 event.ignore()
 
+    return Editor()
+
+
+def main():
+    from PySide6.QtWidgets import QApplication
+
+    from .ui.editor_style import stylesheet
+
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setStyleSheet(stylesheet())
-    window = Editor()
+    window = create_editor()
     window.show()
     return app.exec()

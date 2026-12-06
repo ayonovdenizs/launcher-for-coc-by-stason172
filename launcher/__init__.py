@@ -17,7 +17,7 @@ APP_NAME = "Launcher CoC"
 APP_TITLE = "Лаунчер Call of Chernobyl"
 
 ORGANISATION = "stason172"
-AUTHOR = "ayden"
+AUTHOR = "AyonovDenizs"
 REPO_URL = "https://github.com/ayonovdenizs/launcher-for-coc-by-stason172"
 RELEASES_URL = f"{REPO_URL}/releases/latest"
 
