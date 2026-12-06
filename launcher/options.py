@@ -39,6 +39,7 @@ class LaunchOption:
     accent: bool = False
     required_files: tuple[str, ...] = field(default_factory=tuple)
     hide_if_missing: bool = False
+    elevated: bool = False
 
     @property
     def is_update(self) -> bool:

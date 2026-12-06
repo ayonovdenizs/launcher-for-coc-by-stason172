@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
@@ -81,6 +82,8 @@ class LauncherWindow(QWidget):
 
         self._load_backdrop()
         self._build_ui()
+        from .localization import apply_language
+        apply_language(self, config.language)
         self._apply_size()
         self._center_on_screen()
         if config.warnings:
@@ -230,6 +233,13 @@ class LauncherWindow(QWidget):
             empty.setWordWrap(True)
             menu.addWidget(empty)
 
+        self._update_banner = QPushButton("Новая версия / New version")
+        self._update_banner.hide()
+        self._update_banner.clicked.connect(self._open_release_page)
+        menu.addWidget(self._update_banner)
+        tools = QPushButton("Инструменты / Tools")
+        tools.clicked.connect(self._show_tools)
+        menu.addWidget(tools)
         menu.addStretch(1)
 
         area = QScrollArea()
@@ -259,7 +269,7 @@ class LauncherWindow(QWidget):
         self.setFixedSize(self.config.window.width, height)
 
     def _menu_height(self) -> int:
-        count = max(1, len(self.buttons))
+        count = max(1, len(self.buttons)) + 1
         return count * theme.BUTTON_HEIGHT + max(0, count - 1) * theme.BUTTON_SPACING + 8
 
     def _available_height(self) -> int:
@@ -421,8 +431,14 @@ class LauncherWindow(QWidget):
         self._update_checker = checker
         checker.start()
 
+    def _show_tools(self):
+        from .tools import ToolsDialog
+        ToolsDialog(self.config, self).exec()
+
     def _on_release_found(self, release: ReleaseInfo) -> None:
         self.release_info = release
+        self._update_banner.setText(f"Новая версия / New version: {release.version}")
+        self._update_banner.show()
         self._set_status(
             f"Доступна версия {release.version} — нажмите «ОБНОВЛЕНИЕ»", state="success"
         )

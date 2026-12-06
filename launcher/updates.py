@@ -38,6 +38,7 @@ class ReleaseInfo:
     name: str
     url: str
     notes: str = ""
+    assets: tuple[dict, ...] = ()
 
 
 def parse_version(text: str) -> tuple[int, ...]:
@@ -106,6 +107,7 @@ def fetch_latest_release(
         name=str(payload.get("name") or tag),
         url=str(payload.get("html_url") or f"https://github.com/{repo}/releases/latest"),
         notes=str(payload.get("body") or ""),
+        assets=tuple(payload.get("assets") or ()),
     )
 
 

@@ -108,7 +108,17 @@ def perform(option: LaunchOption, *, game_dir: Path) -> None:
 
     if option.action == ACTION_RUN:
         target = resolve_target(game_dir, option)
-        command = build_command(target, option.args)
+        from .variables import expand_variables
+
+        command = build_command(target, tuple(expand_variables(arg, game_dir) for arg in option.args))
+        if option.elevated:
+            if sys.platform != "win32":
+                raise LaunchError("Elevated launch is supported only on Windows")
+            import ctypes
+            result = ctypes.windll.shell32.ShellExecuteW(None, "runas", command[0], subprocess.list2cmdline(command[1:]), str(game_dir), 1)
+            if result <= 32:
+                raise LaunchError("Запуск с повышенными правами отменён или не удался")
+            return
         LOGGER.info("Запуск: %s (cwd=%s)", " ".join(command), game_dir)
         try:
             subprocess.Popen(command, cwd=game_dir)

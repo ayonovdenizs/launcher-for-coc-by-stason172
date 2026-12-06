@@ -21,3 +21,6 @@ venv/
 # --- IDE
 .idea/
 .vscode/
+/.launcher-cache/
+/launcher-backups/
+/diagnostics-*.json
