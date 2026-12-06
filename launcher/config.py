@@ -59,6 +59,9 @@ KNOWN_TOP_LEVEL = (
     "game",
     "update",
     "options",
+    "language",
+    "saves_path",
+    "logs_path",
 )
 
 
@@ -167,6 +170,9 @@ class LauncherConfig:
     game: GameConfig = field(default_factory=GameConfig)
     update: UpdateConfig = field(default_factory=UpdateConfig)
     options: tuple[LaunchOption, ...] = ()
+    language: str = "ru"
+    saves_path: str = "_appdata_/savedgames"
+    logs_path: str = "_appdata_/logs"
     warnings: tuple[str, ...] = ()
 
     @property
@@ -320,7 +326,9 @@ def expand_env(value: str) -> str:
 
 def expand_path(value: str, base: Path) -> Path:
     """Развернуть путь из конфига: ``~``, переменные окружения, база — папка игры."""
-    expanded = os.path.expanduser(expand_env(str(value)))
+    from .variables import expand_variables
+
+    expanded = os.path.expanduser(expand_env(expand_variables(str(value), base)))
     path = Path(expanded)
     return path if path.is_absolute() else base / path
 
@@ -634,6 +642,7 @@ def _parse_option(
             "accent",
             "required_files",
             "hide_if_missing",
+            "elevated",
         ),
         where=f"options[{index}] («{title}»)",
         warnings=warnings,
@@ -699,6 +708,7 @@ def _parse_option(
         ),
         accent=_flag(mapping.get("accent"), f"{where}.accent", path=path, default=False),
         required_files=required,
+        elevated=_flag(mapping.get("elevated"), f"{where}.elevated", path=path, default=False),
         hide_if_missing=_flag(
             mapping.get("hide_if_missing"),
             f"{where}.hide_if_missing",
@@ -777,6 +787,9 @@ def parse_config(
             hint="Подойдёт любой hex-цвет из трёх или шести цифр.",
         )
 
+    language = _string(mapping.get("language"), "language", path=path, default="ru")
+    if language not in {"ru", "en"}:
+        raise _error("language: ожидается ru или en", path=path)
     update = _parse_update(mapping.get("update"), path=path, warnings=warnings)
     game = _parse_game(mapping.get("game"), path=path, warnings=warnings)
 
@@ -804,6 +817,9 @@ def parse_config(
         options=_parse_options(
             mapping.get("options"), game=game, update=update, path=path, warnings=warnings
         ),
+        language=language,
+        saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="_appdata_/savedgames"),
+        logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="_appdata_/logs"),
         warnings=tuple(warnings),
     )
 
