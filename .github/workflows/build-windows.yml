@@ -98,3 +98,46 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+  editor:
+    name: Сборка редактора конфигурации (PyInstaller)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Установка зависимостей
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: PyInstaller — отдельное приложение редактора
+        run: pyinstaller editor.spec --noconfirm --clean --distpath dist-editor --workpath build/editor
+
+      - name: Проверка редактора и контрольная сумма
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="dist-editor/Launcher-Config-Editor.exe"
+          test -f "$exe" || { echo "Не собран $exe"; exit 1; }
+          size=$(stat -c%s "$exe")
+          echo "Размер редактора: $((size / 1024 / 1024)) МБ"
+          if [ "$size" -lt 5000000 ]; then echo "Файл подозрительно мал"; exit 1; fi
+          cp docs/MOD_AUTHORS.md dist-editor/MOD_AUTHORS.md
+          cd dist-editor
+          sha256sum Launcher-Config-Editor.exe > SHA256SUMS-editor.txt
+
+      - name: Загрузить отдельный артефакт редактора
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}-editor
+          path: |
+            dist-editor/Launcher-Config-Editor.exe
+            dist-editor/MOD_AUTHORS.md
+            dist-editor/SHA256SUMS-editor.txt
+          if-no-files-found: error
+          retention-days: 30

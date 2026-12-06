@@ -37,6 +37,12 @@ jobs:
           name: release-exe
           path: dist
 
+      - name: Скачать отдельное приложение редактора
+        uses: actions/download-artifact@v4
+        with:
+          name: release-exe-editor
+          path: dist
+
       - name: Версия тега
         id: version
         run: |
@@ -71,7 +77,9 @@ jobs:
                   "https://github.com/ayonovdenizs/launcher-for-coc-by-stason172"
                   "/releases/latest/download/Launcher-CoC.exe"
               )
-              print("- `SHA256SUMS.txt` — контрольная сумма файла")
+              print("- `Launcher-Config-Editor.exe` — отдельный редактор для авторов сборок")
+              print("- `MOD_AUTHORS.md` — инструкция для авторов")
+              print("- `SHA256SUMS.txt`, `SHA256SUMS-editor.txt` — контрольные суммы приложений")
               print()
               print("> Файлы игры в релиз не входят: лаунчер нужно положить в корневую папку сборки.")
           PY
@@ -88,4 +96,5 @@ jobs:
           gh release create "$TAG" \
             --title "Лаунчер CoC ${{ steps.version.outputs.version }}" \
             --notes-file release-notes.md \
-            dist/*.exe dist/config.launcher dist/SHA256SUMS.txt
+            dist/*.exe dist/config.launcher dist/MOD_AUTHORS.md \
+            dist/SHA256SUMS.txt dist/SHA256SUMS-editor.txt
