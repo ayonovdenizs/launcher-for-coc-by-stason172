@@ -299,7 +299,7 @@ def test_editor_forms_cover_config_and_options(application, tmp_path):
     form.move(-1)
     assert form.data()["options"][-2]["title"] == "Website"
     form.duplicate()
-    assert form.data()["options"][-1]["title"] == "Website (копия)"
+    assert form.data()["options"][form.current_option]["title"] == "Website (копия)"
     form.remove()
     assert len(form.data()["options"]) == len(original["options"]) + 1
 
@@ -356,3 +356,28 @@ def test_tools_theme_and_auto_folders(application, simple_config, monkeypatch):
     QCoreApplication.processEvents()
     assert not dialog.grab().isNull()
     dialog.close()
+
+
+def test_editor_language_switch_keeps_author_text(application):
+    from PySide6.QtWidgets import QFormLayout
+
+    from launcher.editor import create_editor
+    from launcher.i18n import set_language
+
+    set_language("ru")
+    editor = create_editor()
+    editor.form.sections[0].inputs["name"].setText("Моя сборка")
+    editor.ui_language.setCurrentIndex(1)
+    assert editor.form.tabText(0) == "General"
+    assert editor.form.sections[0].inputs["name"].text() == "Моя сборка"
+    layout = editor.form.sections[0].layout()
+    assert isinstance(layout, QFormLayout)
+    assert layout.itemAt(0, QFormLayout.ItemRole.LabelRole).widget().text() == "Launcher name"
+    editor.ui_language.setCurrentIndex(0)
+    assert editor.form.tabText(0) == "Основное"
+    # Reload to discard test edits without entering the confirmation dialog.
+    from launcher.editor_document import new_document
+
+    editor.load(new_document())
+    editor.close()
+    set_language("ru")

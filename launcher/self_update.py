@@ -104,27 +104,44 @@ def secure_url(url: str) -> str:
     return url
 
 
-def schedule_replace(download: Path) -> None:
-    if sys.platform != "win32" or not getattr(sys, "frozen", False):
-        raise ValueError("Самообновление доступно только в Windows exe")
-    target = Path(sys.executable).resolve()
+def replacement_script(download: Path, target: Path, arguments: list[str]) -> str:
+    """Build a literal-quoted helper, preserving Windows argv including spaces."""
 
-    # PowerShell literal quoting; no cmd interpolation of paths.
-    def quote(path):
-        return "'" + str(path).replace("'", "''") + "'"
+    def quote(value):
+        return "'" + str(value).replace("'", "''") + "'"
 
-    helper = download.parent / "install-update.ps1"
-    helper.write_text(
+    commandline = subprocess.list2cmdline(arguments)
+    launch = "Start-Process -FilePath $dst -WorkingDirectory (Split-Path $dst)"
+    if arguments:
+        launch += " -ArgumentList $arguments"
+    return (
+        '$ErrorActionPreference="Stop"\n'
         f'$src={quote(download)}; $dst={quote(target)}; $bak=$dst+".bak"\n'
+        f"$arguments={quote(commandline)}\n"
         "$ok=$false\nfor($i=0;$i -lt 60;$i++){\n"
         "try { [System.IO.File]::Replace($src,$dst,$bak); $ok=$true; break } "
         "catch { Start-Sleep -Seconds 1 }\n}\n"
-        "if($ok){try {Start-Process -FilePath $dst -WorkingDirectory (Split-Path $dst)} "
-        "catch {Copy-Item -LiteralPath $bak -Destination $dst -Force}}\n",
+        'if(-not $ok){ Add-Content -LiteralPath ($dst+".update-error.log") '
+        '-Value "Update replacement timed out; original executable retained"; exit 1 }\n'
+        "try {" + launch + "} catch {\n"
+        "Copy-Item -LiteralPath $bak -Destination $dst -Force\n"
+        'Add-Content -LiteralPath ($dst+".update-error.log") -Value $_.Exception.Message\n'
+        "exit 1\n}\n"
+    )
+
+
+def schedule_replace(download: Path, arguments: list[str] | None = None) -> None:
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        raise ValueError("Самообновление доступно только в Windows exe")
+    target = Path(sys.executable).resolve()
+    helper = download.parent / "install-update.ps1"
+    helper.write_text(
+        replacement_script(
+            download, target, list(sys.argv[1:] if arguments is None else arguments)
+        ),
         encoding="utf-8-sig",
     )
     env = os.environ.copy()
-    # A child must unpack the newly installed PyInstaller application independently.
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
     subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(helper)],

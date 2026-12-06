@@ -1,5 +1,6 @@
 """Maintenance dialog, independent from the separately shipped config editor."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -10,7 +11,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QLabel,
-    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
@@ -18,12 +18,14 @@ from PySide6.QtWidgets import (
 )
 
 from .. import AUTHOR, REPO_URL, app_version
-from ..fsgame import resolve_game_folder
+from ..fsgame import filesystem_file, resolve_game_folder
+from ..i18n import tr
 from ..maintenance import backup_saves, cleanup, diagnostics, restore_saves, stamp, tail_log
 from ..paths import find_asset
 from ..self_update import cached_release, download_verified, schedule_replace
 from ..updates import is_newer
 from .editor_style import EditorBackdrop, stylesheet
+from .messages import QMessageBox
 from .widgets import TitleBarButton
 
 
@@ -84,7 +86,9 @@ class ToolsDialog(QDialog):
         self.layout.addWidget(subtitle)
         self.language = QComboBox()
         self.language.addItems(["Русский", "English"])
-        self.language.setCurrentIndex(1 if config.language == "en" else 0)
+        self.language.setCurrentIndex(
+            1 if os.environ.get("COC_LANGUAGE", config.language) == "en" else 0
+        )
         self.layout.addWidget(self.language)
         self.controls = []
         actions = QWidget()
@@ -123,6 +127,8 @@ class ToolsDialog(QDialog):
     def translate(self):
         from .localization import apply_language
 
+        apply_language(self, "en" if self.language.currentIndex() else "ru")
+
         if self.parent():
             apply_language(self.parent(), "en" if self.language.currentIndex() else "ru")
         for button, ru, en in self.controls:
@@ -139,10 +145,13 @@ class ToolsDialog(QDialog):
             return
         for button, _, _ in self.controls:
             button.setEnabled(False)
-        self.output.setPlainText("Выполняется… / Working…")
+
+        self.output.setPlainText(tr("Выполняется… / Working…"))
         self.task = Task(callback, self)
-        self.task.completed.connect(done or (lambda result: self.output.setPlainText(str(result))))
-        self.task.failed.connect(lambda message: self.output.setPlainText(message))
+        self.task.completed.connect(
+            done or (lambda result: self.output.setPlainText(tr(str(result))))
+        )
+        self.task.failed.connect(lambda message: self.output.setPlainText(tr(message)))
         self.task.finished.connect(self.enable_controls)
         self.task.start()
 
@@ -163,14 +172,24 @@ class ToolsDialog(QDialog):
 
     @property
     def saves(self):
-        return resolve_game_folder(self.config.saves_path, self.config.game_dir, "saves")
+        return resolve_game_folder(
+            self.config.saves_path,
+            self.config.game_dir,
+            "saves",
+            filename=filesystem_file(self.config),
+        )
 
     @property
     def backups(self):
         return self.config.game_dir / "launcher-backups"
 
     def logs(self):
-        directory = resolve_game_folder(self.config.logs_path, self.config.game_dir, "logs")
+        directory = resolve_game_folder(
+            self.config.logs_path,
+            self.config.game_dir,
+            "logs",
+            filename=filesystem_file(self.config),
+        )
         files = list(directory.glob("*.log"))
         if not files:
             raise OSError(f"Логи не найдены / No logs: {directory}")
@@ -244,12 +263,12 @@ class ToolsDialog(QDialog):
 
     def downloaded(self, path):
         if path is None:
-            self.output.setPlainText("Нет новой версии / No new version")
+            self.output.setPlainText(tr("Нет новой версии / No new version"))
             return
         try:
             schedule_replace(path)
         except Exception as exc:
-            self.output.setPlainText(str(exc))
+            self.output.setPlainText(tr(str(exc)))
             return
         from PySide6.QtWidgets import QApplication
 

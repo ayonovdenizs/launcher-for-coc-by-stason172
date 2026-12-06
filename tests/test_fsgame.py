@@ -88,3 +88,39 @@ def test_aliases_in_launcher_action_paths(fs):
 
     assert expand_path("$logs$/engine.log", fs) == fs / "profiles/logs/engine.log"
     assert expand_path("$game_saves$", fs) == fs / "profiles/savedgames"
+
+
+def test_fsltx_from_options_and_override(tmp_path):
+    from dataclasses import replace
+
+    from launcher.config import parse_config
+    from launcher.fsgame import filesystem_file
+
+    config = parse_config(
+        {"options": [{"title": "Play", "target": "g.exe", "args": ["-fsltx", "custom.ltx"]}]},
+        game_dir=tmp_path,
+    )
+    assert filesystem_file(config) == tmp_path / "custom.ltx"
+    assert filesystem_file(replace(config, fsgame_path="explicit.ltx")) == tmp_path / "explicit.ltx"
+    (tmp_path / "custom.ltx").write_text("$app_data_root$ = true|false|$fs_root$|profiles\\\n")
+    assert (
+        resolve_game_folder("auto", tmp_path, "saves", filename=filesystem_file(config))
+        == tmp_path / "profiles/savedgames"
+    )
+
+
+def test_ambiguous_fsltx_requires_selection(tmp_path):
+    from launcher.config import parse_config
+    from launcher.fsgame import filesystem_file
+
+    config = parse_config(
+        {
+            "options": [
+                {"title": "A", "target": "g.exe", "args": ["-fsltx=a.ltx"]},
+                {"title": "B", "target": "g.exe", "args": ["-fsltx", "b.ltx"]},
+            ]
+        },
+        game_dir=tmp_path,
+    )
+    with pytest.raises(ValueError, match="fsgame_path"):
+        filesystem_file(config)

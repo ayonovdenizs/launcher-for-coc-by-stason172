@@ -92,3 +92,21 @@ jobs:
           name: pytest-${{ matrix.python-version }}-${{ github.run_id }}
           path: build/pytest.xml
           if-no-files-found: ignore
+
+
+  windows-tests:
+    name: Windows — GUI и замена exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Зависимости
+        run: python -m pip install -r requirements-dev.txt
+      - name: Проверка GUI и помощника обновления на Windows
+        env:
+          QT_QPA_PLATFORM: offscreen
+          COC_NO_UPDATE_CHECK: "1"
+        run: python -m pytest tests/test_ui_smoke.py tests/test_self_update_helper.py tests/test_editor_document.py tests/test_fsgame.py tests/test_i18n.py -q

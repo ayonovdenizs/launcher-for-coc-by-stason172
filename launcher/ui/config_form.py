@@ -47,6 +47,7 @@ APPEARANCE = [
     ("assets.icon", "Иконка", "file", ""),
 ]
 GAME = [
+    ("fsgame_path", "Файл файловой системы (auto — из -fsltx)", "file", "auto"),
     ("game.executable", "Исполняемый файл игры", "file", ""),
     ("game.required_files", "Обязательные файлы (по одному на строку)", "list", []),
     ("update.enabled", "Проверять обновления мода", "bool", True),
@@ -246,6 +247,7 @@ class ConfigForm(QTabWidget):
         self.option_fields.inputs["action"].currentIndexChanged.connect(self.action_changed)
         self.current_option = -1
         self.options = []
+        self.option_ids = []
 
     @staticmethod
     def scroll(widget):
@@ -293,6 +295,7 @@ class ConfigForm(QTabWidget):
         for fields in self.sections:
             fields.load(data)
         self.options = copy.deepcopy(data.get("options", []))
+        self.option_ids = list(range(len(self.options)))
         self.refresh(0 if self.options else -1)
 
     def data(self):
@@ -309,6 +312,7 @@ class ConfigForm(QTabWidget):
     def add_option(self):
         self.flush()
         self.options.append({"title": "Новая кнопка", "action": "run"})
+        self.option_ids.append(None)
         self.refresh(len(self.options) - 1)
 
     def duplicate(self):
@@ -318,6 +322,7 @@ class ConfigForm(QTabWidget):
             item.pop("key", None)
             item["title"] = item.get("title", "") + " (копия)"
             self.options.insert(self.current_option + 1, item)
+            self.option_ids.insert(self.current_option + 1, None)
             self.refresh(self.current_option + 1)
 
     def remove(self):
@@ -325,6 +330,7 @@ class ConfigForm(QTabWidget):
         if self.current_option >= 0:
             row = self.current_option
             self.options.pop(row)
+            self.option_ids.pop(row)
             self.refresh(min(row, len(self.options) - 1))
 
     def move(self, delta):
@@ -333,4 +339,5 @@ class ConfigForm(QTabWidget):
         new = row + delta
         if row >= 0 and 0 <= new < len(self.options):
             self.options[row], self.options[new] = self.options[new], self.options[row]
+            self.option_ids[row], self.option_ids[new] = self.option_ids[new], self.option_ids[row]
             self.refresh(new)

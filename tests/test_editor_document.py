@@ -77,3 +77,28 @@ def test_new_document_is_mod_neutral_and_valid():
     assert config.game.executable == "game.exe"
     assert len(config.options) == 1
     assert not config.update.repo
+
+
+def test_reorder_comments_follow_button_identity():
+    text = """{"options":[
+// Alpha button
+{"title":"A", "target":"a.exe"}, // Alpha inline
+// Beta button
+{"title":"B", "target":"b.exe"}
+]}"""
+    data = loads_jsonc(text)
+    data["options"].reverse()
+    data["options"][1]["title"] = "A edited"
+    result = patch_document(text, data, option_order=[1, 0])
+    assert loads_jsonc(result) == data
+    assert result.index("// Beta button") < result.index('"B"') < result.index("// Alpha button")
+    assert result.index("A edited") < result.index("// Alpha inline")
+
+
+def test_duplicate_does_not_duplicate_original_comments():
+    text = '{"options":[/* Original */ {"title":"A"}]}'
+    data = loads_jsonc(text)
+    data["options"].append({"title": "Copy"})
+    result = patch_document(text, data, option_order=[0, None])
+    assert result.count("/* Original */") == 1
+    assert loads_jsonc(result) == data

@@ -62,6 +62,7 @@ KNOWN_TOP_LEVEL = (
     "language",
     "saves_path",
     "logs_path",
+    "fsgame_path",
 )
 
 
@@ -98,11 +99,13 @@ class ConfigError(Exception):
 
     def summary(self) -> str:
         """Многострочное описание для диалога/консоли."""
-        lines = [f"{self.location}\n{self.message}"]
+        from .i18n import tr
+
+        lines = [f"{self.location}\n{tr(self.message)}"]
         if self.snippet:
             lines.append(self.snippet)
         if self.hint:
-            lines.append(f"Подсказка: {self.hint}")
+            lines.append(tr("Подсказка: {hint}").format(hint=tr(self.hint)))
         return "\n\n".join(lines)
 
     def __str__(self) -> str:  # pragma: no cover - тривиально
@@ -173,6 +176,7 @@ class LauncherConfig:
     language: str = "ru"
     saves_path: str = "auto"
     logs_path: str = "auto"
+    fsgame_path: str = "auto"
     warnings: tuple[str, ...] = ()
 
     @property
@@ -831,6 +835,7 @@ def parse_config(
             mapping.get("options"), game=game, update=update, path=path, warnings=warnings
         ),
         language=language,
+        fsgame_path=_string(mapping.get("fsgame_path"), "fsgame_path", path=path, default="auto"),
         saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="auto"),
         logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="auto"),
         warnings=tuple(warnings),
