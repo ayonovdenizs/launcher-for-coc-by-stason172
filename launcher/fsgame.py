@@ -63,18 +63,44 @@ def resolve_alias(game_dir: Path, alias: str, *, filename: str = "fsgame.ltx") -
     return resolve(alias, set()).resolve()
 
 
-def resolve_game_folder(value: str, game_dir: Path, kind: str) -> Path:
+def resolve_game_folder(
+    value: str, game_dir: Path, kind: str, *, filename: str | Path = "fsgame.ltx"
+) -> Path:
     from .config import expand_path
 
     if value and value.lower() != "auto":
         if ALIAS.fullmatch(value):
-            return resolve_alias(game_dir, value)
+            return resolve_alias(game_dir, value, filename=filename)
         return expand_path(value, game_dir)
     alias, subfolder = {"saves": ("$game_saves$", "savedgames"), "logs": ("$logs$", "logs")}[kind]
     for candidate in (alias, "$app_data_root$"):
         try:
-            directory = resolve_alias(game_dir, candidate)
+            directory = resolve_alias(game_dir, candidate, filename=filename)
             return directory / subfolder if candidate == "$app_data_root$" else directory
         except (OSError, ValueError, UnicodeError) as exc:
             LOGGER.debug("Cannot resolve %s from fsgame.ltx: %s", candidate, exc)
     return game_dir / "_appdata_" / subfolder
+
+
+def filesystem_file(config) -> Path:
+    """Explicit config wins; otherwise use a unique -fsltx from launch options."""
+    from .config import expand_path
+
+    explicit = getattr(config, "fsgame_path", "auto")
+    if explicit and explicit != "auto":
+        return expand_path(explicit, config.game_dir)
+    candidates = set()
+    for option in config.options:
+        if not option.is_run:
+            continue
+        args = option.args
+        for index, argument in enumerate(args):
+            if argument.lower() == "-fsltx":
+                if index + 1 >= len(args) or not args[index + 1].strip():
+                    raise ValueError("-fsltx: укажите файл в аргументах запуска")
+                candidates.add(args[index + 1])
+            elif argument.lower().startswith("-fsltx="):
+                candidates.add(argument.split("=", 1)[1])
+    if len(candidates) > 1:
+        raise ValueError("Несколько -fsltx: выберите файл явно в fsgame_path")
+    return expand_path(next(iter(candidates), "fsgame.ltx"), config.game_dir)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QWidget
 
 from ..config import (
     CONFIG_FILENAME,
@@ -21,7 +21,9 @@ from ..config import (
     read_config,
     write_example_config,
 )
+from ..i18n import tr
 from ..runner import open_path
+from .messages import QMessageBox
 
 LOGGER = logging.getLogger(__name__)
 
@@ -69,14 +71,17 @@ def _show_error(error: ConfigError, game_dir: Path, parent: QWidget | None) -> b
     if error.snippet:
         details.append(error.snippet)
     if error.hint:
-        details.append(f"Подсказка: {error.hint}")
-    details.append("Ожидаемая структура файла:\n\n" + example_config_text())
+        details.append(tr("Подсказка: {hint}").format(hint=tr(error.hint)))
+    details.append(tr("Ожидаемая структура файла:\n\n") + example_config_text())
     box.setDetailedText("\n\n".join(details))
 
     if missing_file:
         box.setInformativeText(
-            f"{error.message}\n\nОжидаемый файл: {error.path}\n"
-            "Лаунчер настраивается файлом config.launcher, который кладут рядом с ним."
+            tr(error.message)
+            + "\n\n"
+            + str(error.path)
+            + "\n"
+            + tr("Place config.launcher beside the launcher.")
         )
         create = box.addButton(CREATE_EXAMPLE, QMessageBox.ButtonRole.AcceptRole)
         folder = box.addButton(OPEN_FOLDER, QMessageBox.ButtonRole.ActionRole)

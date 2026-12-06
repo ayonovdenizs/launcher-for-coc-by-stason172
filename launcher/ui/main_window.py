@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -42,6 +41,7 @@ from ..paths import find_asset
 from ..runner import LaunchError, missing_required_files, option_is_available, perform
 from ..updates import ReleaseInfo
 from . import theme
+from .messages import QMessageBox
 from .update_check import UpdateChecker
 from .widgets import OptionButton, TitleBarButton
 
@@ -62,6 +62,9 @@ class LauncherWindow(QWidget):
     def __init__(self, config: LauncherConfig) -> None:
         super().__init__()
         self.config = config
+        from ..i18n import set_language
+
+        set_language(os.environ.get("COC_LANGUAGE", config.language))
         self.game_dir: Path = config.game_dir
         self.buttons: list[OptionButton] = []
         self.hidden_options: list[LaunchOption] = []
@@ -84,7 +87,7 @@ class LauncherWindow(QWidget):
         self._build_ui()
         from .localization import apply_language
 
-        apply_language(self, config.language)
+        apply_language(self, os.environ.get("COC_LANGUAGE", config.language))
         self._apply_size()
         self._center_on_screen()
         if config.warnings:
@@ -146,6 +149,7 @@ class LauncherWindow(QWidget):
 
         self._status = QLabel(self.config.hint)
         self._status.setObjectName("status")
+        self._status.setProperty("authorText", self.config.hint != "Выберите режим запуска")
         self._status.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self._status.setWordWrap(True)
         self._status.setFixedHeight(theme.STATUS_HEIGHT)
@@ -153,6 +157,7 @@ class LauncherWindow(QWidget):
 
         footer = QLabel(self.config.footer_text())
         footer.setObjectName("footer")
+        footer.setProperty("authorText", True)
         footer.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         footer.setFixedHeight(theme.FOOTER_HEIGHT)
         layout.addWidget(footer)
@@ -202,6 +207,7 @@ class LauncherWindow(QWidget):
             label.setObjectName(object_name)
             if spacing:
                 _apply_letter_spacing(label, spacing)
+            label.setProperty("authorText", True)
             layout.addWidget(label)
         return hero
 
@@ -439,7 +445,9 @@ class LauncherWindow(QWidget):
 
     def _on_release_found(self, release: ReleaseInfo) -> None:
         self.release_info = release
-        self._update_banner.setText(f"Новая версия / New version: {release.version}")
+        from ..i18n import tr
+
+        self._update_banner.setText(tr(f"Новая версия / New version: {release.version}"))
         self._update_banner.show()
         self._set_status(
             f"Доступна версия {release.version} — нажмите «ОБНОВЛЕНИЕ»", state="success"
@@ -459,7 +467,9 @@ class LauncherWindow(QWidget):
     # -------------------------------------------------------------- статусбар
 
     def _set_status(self, text: str, *, state: str = "info") -> None:
-        self._status.setText(text)
+        from ..i18n import tr
+
+        self._status.setText(tr(text))
         self._status.setProperty("error", state == "error")
         self._status.setProperty("success", state == "success")
         self._status.style().unpolish(self._status)

@@ -52,11 +52,11 @@ def tree(text):
     return value()
 
 
-def patch_document(text: str, data: dict) -> str:
+def patch_document(text: str, data: dict, *, option_order: list[int | None] | None = None) -> str:
     old = loads_jsonc(text)
     root = tree(text)
 
-    def render(node, before, after):
+    def render(node, before, after, path=()):
         if before == after:
             return text[node.start : node.end]
         replacements = []
@@ -64,7 +64,7 @@ def patch_document(text: str, data: dict) -> str:
             for key in before:
                 child = node.children[key]
                 replacements.append(
-                    (child.start, child.end, render(child, before[key], after[key]))
+                    (child.start, child.end, render(child, before[key], after[key], (*path, key)))
                 )
             added = {key: value for key, value in after.items() if key not in before}
             if added:
@@ -77,6 +77,75 @@ def patch_document(text: str, data: dict) -> str:
                 comma = "" if significant[-1] in ("{", ",") else ","
                 content = json.dumps(added, ensure_ascii=False, indent=2)[1:-1].strip()
                 replacements.append((node.end - 1, node.end - 1, comma + "\n" + content + "\n"))
+        elif (
+            isinstance(before, list)
+            and isinstance(after, list)
+            and path == ("options",)
+            and option_order is not None
+        ):
+            if len(option_order) != len(after):
+                raise ValueError("Invalid option identity map")
+            leading = {}
+            trailing = dict.fromkeys(range(len(before)), "")
+
+            def without_comma(gap):
+                for token in TOKEN.finditer(gap):
+                    if token.group() == ",":
+                        return gap[: token.start()] + gap[token.end() :]
+                return gap
+
+            previous_end = node.start + 1
+            for i in range(len(before)):
+                child = node.children[i]
+                gap = without_comma(text[previous_end : child.start])
+                first_line, separator, rest = gap.partition("\n")
+                if i and any(
+                    m.group().startswith(("//", "/*")) for m in TOKEN.finditer(first_line)
+                ):
+                    # An inline comment on the preceding element travels with it.
+                    trailing[i - 1] = first_line + separator
+                    leading[i] = rest
+                else:
+                    leading[i] = gap
+                previous_end = child.end
+            closing = without_comma(text[previous_end : node.end - 1])
+            pieces = ["["]
+            used = set()
+            for index, (old_index, item) in enumerate(zip(option_order, after, strict=True)):
+                if old_index is None:
+                    prefix, content, suffix = (
+                        "\n    ",
+                        json.dumps(item, ensure_ascii=False, indent=2),
+                        "",
+                    )
+                else:
+                    if old_index in used or old_index not in node.children:
+                        raise ValueError("Invalid option identity")
+                    used.add(old_index)
+                    prefix = leading[old_index]
+                    content = render(
+                        node.children[old_index], before[old_index], item, (*path, index)
+                    )
+                    suffix = trailing[old_index]
+                pieces.extend([prefix, content, "," if index + 1 < len(after) else "", suffix])
+            # Keep comments belonging to deleted items in a separate orphan block.
+            orphan = []
+            for i in range(len(before)):
+                if i not in used:
+                    chunk = (
+                        leading[i]
+                        + text[node.children[i].start : node.children[i].end]
+                        + trailing[i]
+                    )
+                    orphan.extend(
+                        m.group()
+                        for m in TOKEN.finditer(chunk)
+                        if m.group().startswith(("//", "/*"))
+                    )
+            if orphan:
+                pieces.append("\n" + "\n".join(orphan) + "\n")
+            pieces.extend([closing, "\n]" if not closing.endswith("\n") else "]"])
+            return "".join(pieces)
         elif isinstance(before, list) and isinstance(after, list) and len(before) == len(after):
             for i, (a, b) in enumerate(zip(before, after, strict=True)):
                 child = node.children[i]

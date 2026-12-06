@@ -13,11 +13,11 @@ def create_editor():
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QIcon
     from PySide6.QtWidgets import (
+        QComboBox,
         QFileDialog,
         QHBoxLayout,
         QLabel,
         QMainWindow,
-        QMessageBox,
         QPlainTextEdit,
         QPushButton,
         QTabWidget,
@@ -29,6 +29,7 @@ def create_editor():
     from .ui.config_form import ConfigForm
     from .ui.editor_style import EditorBackdrop
     from .ui.main_window import _TitleBar
+    from .ui.messages import QMessageBox
     from .ui.widgets import TitleBarButton
 
     class Editor(QMainWindow):
@@ -72,9 +73,18 @@ def create_editor():
             body.addWidget(subtitle)
             self.file_label = QLabel("Новый config.launcher")
             self.file_label.setObjectName("status")
+            self.file_label.setProperty("authorText", True)
             self.file_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.file_label.setWordWrap(True)
             body.addWidget(self.file_label)
+            self.ui_language = QComboBox()
+            self.ui_language.addItem("Русский", "ru")
+            self.ui_language.addItem("English", "en")
+            from .i18n import language
+
+            self.ui_language.setCurrentIndex(1 if language() == "en" else 0)
+            self.ui_language.currentIndexChanged.connect(self.translate)
+            body.addWidget(self.ui_language)
             bar = QHBoxLayout()
             bar.setSpacing(8)
             body.addLayout(bar)
@@ -110,12 +120,20 @@ def create_editor():
             footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
             body.addWidget(footer)
             self.new()
+            self.translate()
+
+        def translate(self):
+            from .ui.localization import apply_language
+
+            apply_language(self, self.ui_language.currentData())
 
         def guard(self, callback):
             try:
                 callback()
             except Exception as exc:
-                QMessageBox.warning(self, "Error", str(exc))
+                QMessageBox.warning(
+                    self, "Error", exc.summary() if hasattr(exc, "summary") else str(exc)
+                )
 
         def confirm(self):
             if not hasattr(self, "source"):
@@ -146,7 +164,9 @@ def create_editor():
         def switch_mode(self, index):
             try:
                 if index == 1:
-                    self.source = patch_document(self.source, self.form.data())
+                    self.source = patch_document(
+                        self.source, self.form.data(), option_order=self.form.option_ids
+                    )
                     self.text.setPlainText(self.source)
                 else:
                     data = loads_jsonc(self.text.toPlainText())
@@ -165,7 +185,7 @@ def create_editor():
         def document(self):
             if self.mode.currentIndex() == 1:
                 return self.text.toPlainText()
-            return patch_document(self.source, self.form.data())
+            return patch_document(self.source, self.form.data(), option_order=self.form.option_ids)
 
         def new(self):
             if hasattr(self, "source") and not self.confirm():

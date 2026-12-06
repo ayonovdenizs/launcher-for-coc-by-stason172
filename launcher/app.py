@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -54,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=True,
     )
+    parser.add_argument("--language", choices=("ru", "en"), help="язык интерфейса / UI language")
     parser.add_argument("--version", action="store_true", help="показать версию и выйти")
     parser.add_argument(
         "--config",
@@ -84,6 +86,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     options, unknown = parser.parse_known_args(arguments[1:])
     _ = unknown  # аргументы Qt не мешают работе
+    if options.language:
+        os.environ["COC_LANGUAGE"] = options.language
+    from .i18n import set_language
+
+    set_language(os.environ.get("COC_LANGUAGE", "ru"))
 
     if options.version:
         _write(f"{APP_NAME} {app_version()}")
