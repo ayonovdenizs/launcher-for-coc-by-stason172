@@ -9,7 +9,7 @@ description = "Лаунчер сборки S.T.A.L.K.E.R. Call of Chernobyl от
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "ayden" }]
+authors = [{ name = "AyonovDenizs" }]
 keywords = ["stalker", "call-of-chernobyl", "launcher", "pyside6"]
 classifiers = [
     "Development Status :: 4 - Beta",

@@ -59,6 +59,15 @@ QLineEdit, QComboBox, QPlainTextEdit {{
 }}
 QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus {{ border-color: {theme.ACCENT_LIGHT}; }}
 QPlainTextEdit {{ font-family: "Cascadia Code", "Consolas", monospace; font-size: 12px; }}
+QTabWidget::pane {{ background: rgba(16,19,26,210); border: 1px solid #363b44; border-radius: 8px; padding: 10px; }}
+QTabBar::tab {{ background: #20252d; color: {theme.TEXT_MUTED}; padding: 10px 14px; border-bottom: 2px solid transparent; }}
+QTabBar::tab:selected {{ color: {theme.ACCENT_LIGHT}; border-bottom-color: {theme.ACCENT_LIGHT}; background: #15181e; }}
+QTabBar::tab:hover {{ color: {theme.TEXT}; background: #2b313c; }}
+QListWidget {{ background: #10131a; border: 1px solid #363b44; border-radius: 6px; padding: 4px; }}
+QListWidget::item {{ padding: 10px; border-radius: 4px; }}
+QListWidget::item:selected {{ background: {theme.ACCENT_DARK}; color: #fff7ea; }}
+QSplitter::handle {{ background: #363b44; width: 2px; }}
+QCheckBox {{ spacing: 8px; }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox QAbstractItemView {{ background: #15181e; color: {theme.TEXT}; selection-background-color: {theme.ACCENT_DARK}; }}
 QPushButton {{

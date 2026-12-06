@@ -3,22 +3,28 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
+    QGridLayout,
+    QLabel,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from .. import AUTHOR, REPO_URL, app_version
-from ..config import expand_path
+from ..fsgame import resolve_game_folder
 from ..maintenance import backup_saves, cleanup, diagnostics, restore_saves, stamp, tail_log
+from ..paths import find_asset
 from ..self_update import cached_release, download_verified, schedule_replace
 from ..updates import is_newer
+from .editor_style import EditorBackdrop, stylesheet
+from .widgets import TitleBarButton
 
 
 class Task(QThread):
@@ -42,16 +48,50 @@ class ToolsDialog(QDialog):
         self.config = config
         self.task = None
         self.setWindowTitle("Инструменты / Tools")
-        self.resize(720, 520)
-        self.setStyleSheet(
-            "QDialog {background:#171b21} QPushButton,QComboBox,QPlainTextEdit {background:#272e38;padding:6px}"
-        )
-        self.layout = QVBoxLayout(self)
+        self.resize(820, 680)
+        self.setMinimumSize(680, 560)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet(stylesheet() + "QDialog#toolsWindow {background:transparent;}")
+        self.setObjectName("toolsWindow")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        panel = EditorBackdrop()
+        asset = find_asset(config.assets.background, config.game_dir, "background.jpg")
+        if asset:
+            from PySide6.QtGui import QPixmap
+
+            panel.backdrop = QPixmap(str(asset))
+        outer.addWidget(panel)
+        self.layout = QVBoxLayout(panel)
+        self.layout.setContentsMargins(22, 12, 22, 18)
+        self.layout.setSpacing(12)
+        # Reuse the launcher drag strip and custom title buttons.
+        from .main_window import _TitleBar
+
+        titlebar = _TitleBar(self)
+        titlebar.layout().addWidget(QLabel("LAUNCHER  /  TOOLS"))
+        titlebar.layout().addStretch()
+        close = TitleBarButton("close")
+        close.clicked.connect(self.close)
+        titlebar.layout().addWidget(close)
+        self.layout.addWidget(titlebar)
+        heading = QLabel("Инструменты / Tools")
+        heading.setObjectName("heroTitle")
+        self.layout.addWidget(heading)
+        subtitle = QLabel("Логи, диагностика и обслуживание сборки / Game maintenance")
+        subtitle.setObjectName("heroSubtitle")
+        self.layout.addWidget(subtitle)
         self.language = QComboBox()
         self.language.addItems(["Русский", "English"])
         self.language.setCurrentIndex(1 if config.language == "en" else 0)
         self.layout.addWidget(self.language)
         self.controls = []
+        actions = QWidget()
+        grid = QGridLayout(actions)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(8)
+        self.layout.addWidget(actions)
         for ru, en, callback in [
             ("Обновить лог движка", "Refresh engine log", self.logs),
             ("Диагностика", "Diagnostics", self.report),
@@ -63,11 +103,20 @@ class ToolsDialog(QDialog):
         ]:
             button = QPushButton()
             button.clicked.connect(lambda checked=False, cb=callback: self.guarded(cb))
-            self.layout.addWidget(button)
+            button.setMinimumHeight(42)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            grid.addWidget(button, len(self.controls) // 2, len(self.controls) % 2)
             self.controls.append((button, ru, en))
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
-        self.layout.addWidget(self.output)
+        self.output.setPlaceholderText(
+            "Здесь появится лог или результат операции / Operation output"
+        )
+        self.layout.addWidget(self.output, 1)
+        footer = QLabel(f"Launcher CoC {app_version()}  ·  {AUTHOR}")
+        footer.setObjectName("footer")
+        footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layout.addWidget(footer)
         self.language.currentIndexChanged.connect(self.translate)
         self.translate()
 
@@ -114,14 +163,14 @@ class ToolsDialog(QDialog):
 
     @property
     def saves(self):
-        return expand_path(self.config.saves_path, self.config.game_dir)
+        return resolve_game_folder(self.config.saves_path, self.config.game_dir, "saves")
 
     @property
     def backups(self):
         return self.config.game_dir / "launcher-backups"
 
     def logs(self):
-        directory = expand_path(self.config.logs_path, self.config.game_dir)
+        directory = resolve_game_folder(self.config.logs_path, self.config.game_dir, "logs")
         files = list(directory.glob("*.log"))
         if not files:
             raise OSError(f"Логи не найдены / No logs: {directory}")

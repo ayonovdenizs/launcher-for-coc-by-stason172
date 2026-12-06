@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from launcher import APP_NAME, ORGANISATION, REPO_URL, VERSION
+from launcher import APP_NAME, AUTHOR, REPO_URL, VERSION
 from launcher.console import use_utf8_console
 
 TEMPLATE = """VSVersionInfo(
@@ -81,7 +81,7 @@ def render(version: str, exe_name: str = "Launcher-CoC") -> str:
         app_name=APP_NAME,
         description=description(),
         exe_name=exe_name,
-        organisation=ORGANISATION,
+        organisation=AUTHOR,
         repo=REPO_URL,
     )
 
