@@ -165,3 +165,11 @@ def test_release_includes_editor_artifact() -> None:
     assert "name: release-exe-editor" in workflow
     assert "dist/*.exe" in workflow
     assert "dist/SHA256SUMS-editor.txt" in workflow
+
+
+def test_editor_bundles_launcher_visual_assets() -> None:
+    text = (ROOT / "editor.spec").read_text(encoding="utf-8")
+    ast.parse(text)
+    for asset in ("assets/background.jpg", "assets/icon.ico"):
+        assert asset in text
+        assert (ROOT / asset).is_file()
