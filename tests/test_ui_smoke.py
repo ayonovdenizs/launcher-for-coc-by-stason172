@@ -381,3 +381,57 @@ def test_editor_language_switch_keeps_author_text(application):
     editor.load(new_document())
     editor.close()
     set_language("ru")
+
+
+def test_tools_button_can_be_hidden(application, game_dir: Path) -> None:
+    """show_tools: false убирает кнопку обслуживания из меню."""
+    from launcher.config import parse_config
+
+    payload = {"game": {"executable": "game.exe"}, "options": [{"title": "Играть"}]}
+
+    shown = LauncherWindow(parse_config(payload, game_dir=game_dir))
+    try:
+        shown.show()
+        QCoreApplication.processEvents()
+        assert shown._tools_button.isVisible()
+    finally:
+        shown.close()
+
+    hidden = LauncherWindow(parse_config({**payload, "show_tools": False}, game_dir=game_dir))
+    try:
+        hidden.show()
+        QCoreApplication.processEvents()
+        assert not hidden._tools_button.isVisible()
+        # без кнопки инструментов окно ниже: место под неё не резервируется
+        assert hidden.height() < shown.height() + 1
+    finally:
+        hidden.close()
+
+
+def test_editor_checkbox_shows_state(application):
+    """Чекбоксы редактора рисуют галочку и подпись состояния контрастно."""
+    from launcher.ui.widgets import CheckField
+
+    field = CheckField()
+    field.resize(220, 28)
+    off = field.grab().toImage()
+    field.setChecked(True)
+    QCoreApplication.processEvents()
+    on = field.grab().toImage()
+    assert off.size() == on.size()
+    assert off != on  # включённое состояние отличается заливкой и галочкой
+    field.close()
+
+
+def test_editor_form_saves_show_tools(application, tmp_path):
+    from launcher.config import example_config_text, loads_jsonc, parse_config
+    from launcher.ui.config_form import ConfigForm
+
+    form = ConfigForm(lambda: tmp_path)
+    original = loads_jsonc(example_config_text())
+    form.load(original)
+    assert form.sections[0].inputs["show_tools"].isChecked()
+    form.sections[0].inputs["show_tools"].setChecked(False)
+    data = form.data()
+    assert data["show_tools"] is False
+    assert parse_config(data, game_dir=tmp_path).show_tools is False

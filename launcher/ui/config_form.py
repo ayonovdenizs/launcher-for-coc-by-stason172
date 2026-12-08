@@ -7,7 +7,6 @@ from contextlib import suppress
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QCheckBox,
     QColorDialog,
     QComboBox,
     QDoubleSpinBox,
@@ -27,6 +26,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .widgets import CheckField
+
 # key, human-readable label, input type, default
 GENERAL = [
     ("name", "Название лаунчера", "text", "Лаунчер"),
@@ -34,6 +35,12 @@ GENERAL = [
     ("footer", "Подпись внизу ({version}, {name})", "text", "Версия {version}"),
     ("accent", "Акцентный цвет", "color", "#c9821f"),
     ("language", "Язык интерфейса", "language", "ru"),
+    (
+        "show_tools",
+        "Кнопка «Инструменты» в меню (для разработчиков)",
+        "bool",
+        True,
+    ),
     ("saves_path", "Сохранения (auto — из fsgame.ltx)", "dir", "auto"),
     ("logs_path", "Логи (auto — из fsgame.ltx)", "dir", "auto"),
 ]
@@ -100,7 +107,7 @@ class Fields(QWidget):
             layout = QHBoxLayout(row)
             layout.setContentsMargins(0, 0, 0, 0)
             if kind == "bool":
-                widget = QCheckBox()
+                widget = CheckField()
             elif kind in ("width", "height"):
                 widget = QSpinBox()
                 widget.setRange(*((340, 1100) if kind == "width" else (0, 420)))

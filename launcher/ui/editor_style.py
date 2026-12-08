@@ -67,7 +67,11 @@ QListWidget {{ background: #10131a; border: 1px solid #363b44; border-radius: 6p
 QListWidget::item {{ padding: 10px; border-radius: 4px; }}
 QListWidget::item:selected {{ background: {theme.ACCENT_DARK}; color: #fff7ea; }}
 QSplitter::handle {{ background: #363b44; width: 2px; }}
-QCheckBox {{ spacing: 8px; }}
+/* Чекбоксы рисуются классом CheckField: системный индикатор в тёмной теме
+   оказывается белым на белом. Здесь — только общая типографика и отступы. */
+QCheckBox {{ spacing: 8px; color: {theme.TEXT}; }}
+QCheckBox::indicator {{ width: 0px; height: 0px; border: none; background: transparent; }}
+QCheckBox:disabled {{ color: {theme.TEXT_DIM}; }}
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox QAbstractItemView {{ background: #15181e; color: {theme.TEXT}; selection-background-color: {theme.ACCENT_DARK}; }}
 QPushButton {{

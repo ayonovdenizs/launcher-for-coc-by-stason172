@@ -385,3 +385,28 @@ def test_example_config_parses(tmp_path: Path) -> None:
     assert len(config.options) >= 5
     actions = {option.action for option in config.options}
     assert {ACTION_RUN, ACTION_URL, ACTION_FOLDER, ACTION_UPDATE}.issubset(actions)
+
+
+def test_show_tools_defaults_to_true(tmp_path: Path) -> None:
+    config = parse_config({"options": [{"title": "Играть", "target": "a.exe"}]}, game_dir=tmp_path)
+    assert config.show_tools is True
+
+
+def test_show_tools_can_hide_tools_button(tmp_path: Path) -> None:
+    config = parse_config(
+        {
+            "show_tools": False,
+            "options": [{"title": "Играть", "target": "a.exe"}],
+        },
+        game_dir=tmp_path,
+    )
+    assert config.show_tools is False
+
+
+def test_show_tools_requires_boolean(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as error:
+        parse_config(
+            {"show_tools": "нет", "options": [{"title": "Играть", "target": "a.exe"}]},
+            game_dir=tmp_path,
+        )
+    assert "show_tools" in error.value.message
