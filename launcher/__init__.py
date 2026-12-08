@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import os
 
-APP_NAME = "Launcher CoC"
-APP_TITLE = "Лаунчер Call of Chernobyl"
+APP_NAME = "Launcher"
+APP_TITLE = "Лаунчер для модификаций S.T.A.L.K.E.R."
 
 ORGANISATION = "stason172"
 AUTHOR = "AyonovDenizs"
