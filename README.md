@@ -204,9 +204,12 @@ pyinstaller editor.spec --noconfirm --clean
 | [Build](.github/workflows/build.yml) | Windows-сборки лаунчера и редактора в отдельных артефактах; имя артефакта редактора оканчивается на `-editor` |
 | [Release](.github/workflows/release.yml) | Оба exe, конфиг, инструкция для авторов и контрольные суммы в GitHub Release |
 
-Для выпуска обновите версию в `launcher/__init__.py`, добавьте запись
-в `CHANGELOG.md` и опубликуйте тег `v<версия>`. Сборка приложений вынесена
-в общий workflow [build-windows.yml](.github/workflows/build-windows.yml).
+Повторный запуск **Release** для существующего тега обновляет описание релиза
+и заменяет приложенные файлы с совпадающими именами. При ручном запуске выберите
+ref, из которого собирать код; поле `tag` указывает релиз, который нужно создать
+или обновить. Для обычного выпуска обновите версию в `launcher/__init__.py`,
+добавьте запись в `CHANGELOG.md` и опубликуйте тег `v<версия>`. Сборка приложений
+вынесена в общий workflow [build-windows.yml](.github/workflows/build-windows.yml).
 
 ### Основные файлы
 

@@ -1,7 +1,8 @@
 name: Release
 
 # Официальный релиз: поставьте тег версии — CI соберёт .exe, посчитает
-# контрольную сумму и создаст GitHub Release с описанием из CHANGELOG.md.
+# контрольную сумму и создаст или обновит GitHub Release по этому тегу.
+# Повторный запуск заменяет одноимённые release assets (например, exe и суммы).
 #
 #   git tag v1.3.0 && git push origin v1.3.0
 
@@ -11,11 +12,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Существующий тег версии, например v1.3.0"
+        description: "Тег релиза для создания/обновления, например v1.3.0; код берётся из выбранного ref"
         required: true
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -88,13 +93,44 @@ jobs:
           fi
           cat release-notes.md
 
-      - name: Создать релиз и приложить файлы
+      - name: Проверить файлы релиза
+        run: |
+          set -euo pipefail
+          for file in \
+            dist/Launcher-CoC.exe \
+            dist/Launcher-Config-Editor.exe \
+            dist/config.launcher \
+            dist/MOD_AUTHORS.md \
+            dist/SHA256SUMS.txt \
+            dist/SHA256SUMS-editor.txt; do
+            test -s "$file" || { echo "Не найден файл релиза: $file"; exit 1; }
+          done
+
+      - name: Создать или обновить релиз и файлы
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$TAG" \
-            --title "Лаунчер CoC ${{ steps.version.outputs.version }}" \
-            --notes-file release-notes.md \
-            dist/*.exe dist/config.launcher dist/MOD_AUTHORS.md \
-            dist/SHA256SUMS.txt dist/SHA256SUMS-editor.txt
+          set -euo pipefail
+          title="Лаунчер CoC $VERSION"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Релиз $TAG найден — обновляем описание и файлы."
+            gh release edit "$TAG" --title "$title" --notes-file release-notes.md
+          else
+            echo "Релиз $TAG не найден — создаём его."
+            gh release create "$TAG" \
+              --verify-tag \
+              --title "$title" \
+              --notes-file release-notes.md
+          fi
+
+          gh release upload "$TAG" \
+            dist/Launcher-CoC.exe \
+            dist/Launcher-Config-Editor.exe \
+            dist/config.launcher \
+            dist/MOD_AUTHORS.md \
+            dist/SHA256SUMS.txt \
+            dist/SHA256SUMS-editor.txt \
+            --clobber
