@@ -288,14 +288,18 @@ class ConfigForm(QTabWidget):
             self.action_changed()
 
     def refresh(self, row):
+        # Rebuild the list without emitting intermediate selection changes, then
+        # explicitly load the requested row. Relying on currentRowChanged here
+        # can leave the editor disabled after Add/Duplicate/Remove on some Qt
+        # versions when clear() and setCurrentRow() are coalesced.
         self.current_option = -1
+        was_blocked = self.options_list.signalsBlocked()
         self.options_list.blockSignals(True)
         self.options_list.clear()
         self.options_list.addItems([item.get("title", "(без названия)") for item in self.options])
-        self.options_list.blockSignals(False)
         self.options_list.setCurrentRow(row)
-        if row < 0:
-            self.option_fields.setEnabled(False)
+        self.options_list.blockSignals(was_blocked)
+        self.select(row)
 
     def load(self, data):
         self.original = copy.deepcopy(data)

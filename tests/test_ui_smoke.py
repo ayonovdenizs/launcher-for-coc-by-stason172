@@ -423,6 +423,31 @@ def test_editor_checkbox_shows_state(application):
     field.close()
 
 
+def test_option_editor_buttons_work_after_mouse_click(application, tmp_path):
+    """Кнопки управления опциями должны выбирать новую строку и включать поля."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QPushButton
+
+    from launcher.ui.config_form import ConfigForm
+
+    form = ConfigForm(lambda: tmp_path)
+    form.setCurrentIndex(form.count() - 1)
+    form.show()
+    QCoreApplication.processEvents()
+    buttons = {button.text(): button for button in form.findChildren(QPushButton)}
+
+    QTest.mouseClick(buttons["Добавить"], Qt.MouseButton.LeftButton)
+    assert len(form.options) == 1
+    assert form.current_option == 0
+    assert form.option_fields.isEnabled()
+
+    QTest.mouseClick(buttons["Удалить"], Qt.MouseButton.LeftButton)
+    assert form.options == []
+    assert form.current_option == -1
+    assert not form.option_fields.isEnabled()
+    form.close()
+
+
 def test_editor_form_saves_show_tools(application, tmp_path):
     from launcher.config import example_config_text, loads_jsonc, parse_config
     from launcher.ui.config_form import ConfigForm
