@@ -163,8 +163,17 @@ def test_windows_build_uploads_editor_separately() -> None:
 def test_release_includes_editor_artifact() -> None:
     workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     assert "name: release-exe-editor" in workflow
-    assert "dist/*.exe" in workflow
+    assert "dist/Launcher-Config-Editor.exe" in workflow
     assert "dist/SHA256SUMS-editor.txt" in workflow
+
+
+def test_release_rerun_replaces_existing_assets() -> None:
+    workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    assert 'gh release view "$TAG"' in workflow
+    assert 'gh release edit "$TAG"' in workflow
+    assert 'gh release upload "$TAG"' in workflow
+    assert "--clobber" in workflow
+    assert "--verify-tag" in workflow
 
 
 def test_editor_bundles_launcher_visual_assets() -> None:

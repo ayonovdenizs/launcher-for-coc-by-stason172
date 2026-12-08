@@ -9,6 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
+    QPoint,
     QPointF,
     QPropertyAnimation,
     QRectF,
@@ -320,8 +321,9 @@ class CheckField(QCheckBox):
     def sizeHint(self) -> QSize:
         return QSize(160, self.BOX + 8)
 
-    def hitButton(self, position) -> bool:  # вся строка — область нажатия
-        return self.rect().contains(position.toPoint())
+    def hitButton(self, position: QPoint) -> bool:  # вся строка — область нажатия
+        # QAbstractButton передаёт сюда QPoint (не QPointF); у QPoint нет toPoint().
+        return self.rect().contains(position)
 
     def enterEvent(self, event) -> None:
         self._hover = True

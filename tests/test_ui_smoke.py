@@ -423,6 +423,26 @@ def test_editor_checkbox_shows_state(application):
     field.close()
 
 
+def test_editor_checkbox_can_be_toggled_by_mouse_click(application):
+    """Вся строка кастомного чекбокса, а не только индикатор, должна нажиматься."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    from launcher.ui.widgets import CheckField
+
+    field = CheckField()
+    field.resize(220, 28)
+    field.show()
+    QCoreApplication.processEvents()
+
+    click_position = QPoint(150, field.height() // 2)
+    QTest.mouseClick(field, Qt.MouseButton.LeftButton, pos=click_position)
+    assert field.isChecked()
+    QTest.mouseClick(field, Qt.MouseButton.LeftButton, pos=click_position)
+    assert not field.isChecked()
+    field.close()
+
+
 def test_option_editor_buttons_work_after_mouse_click(application, tmp_path):
     """Кнопки управления опциями должны выбирать новую строку и включать поля."""
     from PySide6.QtTest import QTest
