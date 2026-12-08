@@ -247,9 +247,12 @@ class LauncherWindow(QWidget):
         self._update_banner.hide()
         self._update_banner.clicked.connect(self._open_release_page)
         menu.addWidget(self._update_banner)
-        tools = QPushButton("Инструменты / Tools")
-        tools.clicked.connect(self._show_tools)
-        menu.addWidget(tools)
+        # Кнопка обслуживания — для авторов сборки и продвинутых игроков.
+        # Автор конфига может её скрыть: "show_tools": false.
+        self._tools_button = QPushButton("Инструменты / Tools")
+        self._tools_button.clicked.connect(self._show_tools)
+        self._tools_button.setVisible(self.config.show_tools)
+        menu.addWidget(self._tools_button)
         menu.addStretch(1)
 
         area = QScrollArea()
@@ -279,7 +282,7 @@ class LauncherWindow(QWidget):
         self.setFixedSize(self.config.window.width, height)
 
     def _menu_height(self) -> int:
-        count = max(1, len(self.buttons)) + 1
+        count = max(1, len(self.buttons)) + int(self.config.show_tools)
         return count * theme.BUTTON_HEIGHT + max(0, count - 1) * theme.BUTTON_SPACING + 8
 
     def _available_height(self) -> int:

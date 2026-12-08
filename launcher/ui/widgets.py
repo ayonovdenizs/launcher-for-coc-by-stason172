@@ -24,7 +24,7 @@ from PySide6.QtGui import (
     QPen,
     QPolygonF,
 )
-from PySide6.QtWidgets import QAbstractButton
+from PySide6.QtWidgets import QAbstractButton, QCheckBox
 
 from ..options import LaunchOption
 from . import theme
@@ -293,3 +293,118 @@ class TitleBarButton(HoverButton):
 
         if self.hasFocus():
             _draw_focus_ring(painter, rect.adjusted(0.5, 0.5, -0.5, -0.5), 6)
+
+
+class CheckField(QCheckBox):
+    """Чекбокс с крупной явной галочкой и подписью состояния.
+
+    Системный индикатор в тёмной теме редактора оказывается белым на белом,
+    поэтому он рисуется вручную: контрастная рамка, акцентная заливка
+    включённого состояния, галочка контрастного цвета и слово «Включено» /
+    «Выключено» рядом.
+    """
+
+    BOX = 20
+    GAP = 10
+    STATE_WIDTH = 82
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setMinimumHeight(self.BOX + 8)
+        self._hover = False
+        self.toggled.connect(self.update)
+
+    def sizeHint(self) -> QSize:
+        return QSize(160, self.BOX + 8)
+
+    def hitButton(self, position) -> bool:  # вся строка — область нажатия
+        return self.rect().contains(position.toPoint())
+
+    def enterEvent(self, event) -> None:
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event) -> None:
+        from ..i18n import tr
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+
+        checked = self.isChecked()
+        enabled = self.isEnabled()
+        box = QRectF(0.5, (self.height() - self.BOX) / 2 + 0.5, self.BOX, self.BOX)
+
+        if checked:
+            fill = QColor(theme.ACCENT) if enabled else QColor(theme.ACCENT).darker(160)
+            border = QColor(theme.ACCENT_LIGHT) if enabled else QColor("#4a4f58")
+        else:
+            fill = QColor("#10131a")
+            border = QColor(theme.ACCENT_LIGHT if self._hover and enabled else "#767e8c")
+        if not enabled:
+            border = QColor("#3b4048")
+
+        painter.setPen(QPen(border, 1.5))
+        painter.setBrush(QBrush(fill))
+        painter.drawRoundedRect(box.adjusted(0.75, 0.75, -0.75, -0.75), 5, 5)
+
+        if checked:
+            pen = QPen(QColor("#10131a") if enabled else QColor("#8a8f98"), 2.2)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPolyline(
+                QPolygonF(
+                    [
+                        QPointF(box.left() + 4.6, box.center().y()),
+                        QPointF(box.center().x() - 0.6, box.bottom() - 5.0),
+                        QPointF(box.right() - 4.2, box.top() + 5.2),
+                    ]
+                )
+            )
+
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(theme.ACCENT_LIGHT), 1.2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(box.adjusted(-2.5, -2.5, 2.5, 2.5), 7, 7)
+
+        font = QFont(self.font())
+        font.setPointSizeF(max(8.0, font.pointSizeF() - 0.5))
+        font.setBold(True)
+        painter.setFont(font)
+        text_left = box.right() + self.GAP
+        state = QRectF(text_left, 0, self.STATE_WIDTH, self.height())
+        if checked:
+            painter.setPen(QColor(theme.ACCENT_LIGHT) if enabled else QColor("#8a8f98"))
+        else:
+            painter.setPen(QColor(theme.TEXT_MUTED) if enabled else QColor("#6b7280"))
+        painter.drawText(
+            state,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            tr("Включено" if checked else "Выключено"),
+        )
+
+        label = self.text()
+        if label:
+            painter.setFont(self.font())
+            painter.setPen(QColor(theme.TEXT) if enabled else QColor(theme.TEXT_DIM))
+            painter.drawText(
+                QRectF(
+                    text_left + self.STATE_WIDTH,
+                    0,
+                    max(0.0, self.width() - text_left - self.STATE_WIDTH),
+                    self.height(),
+                ),
+                int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+                label,
+            )

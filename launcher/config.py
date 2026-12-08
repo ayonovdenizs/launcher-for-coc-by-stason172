@@ -60,6 +60,7 @@ KNOWN_TOP_LEVEL = (
     "update",
     "options",
     "language",
+    "show_tools",
     "saves_path",
     "logs_path",
     "fsgame_path",
@@ -174,6 +175,8 @@ class LauncherConfig:
     update: UpdateConfig = field(default_factory=UpdateConfig)
     options: tuple[LaunchOption, ...] = ()
     language: str = "ru"
+    #: Показывать в меню кнопку «Инструменты» (логи, диагностика, сохранения).
+    show_tools: bool = True
     saves_path: str = "auto"
     logs_path: str = "auto"
     fsgame_path: str = "auto"
@@ -835,6 +838,7 @@ def parse_config(
             mapping.get("options"), game=game, update=update, path=path, warnings=warnings
         ),
         language=language,
+        show_tools=_flag(mapping.get("show_tools"), "show_tools", path=path, default=True),
         fsgame_path=_string(mapping.get("fsgame_path"), "fsgame_path", path=path, default="auto"),
         saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="auto"),
         logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="auto"),
@@ -932,6 +936,10 @@ EXAMPLE_CONFIG = """// config.launcher — настройка лаунчера �
 
   // Цвет акцентной кнопки (и подсветок)
   "accent": "#c9821f",
+
+  // Кнопка «Инструменты» в меню (логи, диагностика, сохранения).
+  // Инструмент автора сборки: для релиза игрокам можно поставить false.
+  "show_tools": true,
 
   "window": {
     "width": 470,        // ширина окна, 340…1100

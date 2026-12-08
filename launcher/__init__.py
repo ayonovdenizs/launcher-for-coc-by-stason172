@@ -23,7 +23,7 @@ RELEASES_URL = f"{REPO_URL}/releases/latest"
 
 # Версия лаунчера. Бампните её вместе с записью в CHANGELOG.md,
 # затем поставьте тег ``v<версия>`` — CI соберёт .exe и создаст релиз.
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 
 
 def app_version() -> str:
