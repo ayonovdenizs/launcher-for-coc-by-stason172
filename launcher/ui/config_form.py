@@ -41,6 +41,12 @@ GENERAL = [
         "bool",
         True,
     ),
+    (
+        "show_mod_manager",
+        "Бета-кнопка «Менеджер аддонов» в лаунчере",
+        "bool",
+        False,
+    ),
     ("saves_path", "Сохранения (auto — из fsgame.ltx)", "dir", "auto"),
     ("logs_path", "Логи (auto — из fsgame.ltx)", "dir", "auto"),
 ]

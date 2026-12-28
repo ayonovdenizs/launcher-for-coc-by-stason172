@@ -60,9 +60,10 @@ BUNDLED_ICON = ("icon.ico", "icon.png")
 class LauncherWindow(QWidget):
     """Окно лаунчера со списком действий из конфига."""
 
-    def __init__(self, config: LauncherConfig) -> None:
+    def __init__(self, config: LauncherConfig, *, preview: bool = False) -> None:
         super().__init__()
         self.config = config
+        self.preview = preview
         from ..i18n import set_language
 
         set_language(os.environ.get("COC_LANGUAGE", config.language))
@@ -222,7 +223,11 @@ class LauncherWindow(QWidget):
         menu.setSpacing(theme.BUTTON_SPACING)
 
         for option in self.config.options:
-            if option.hide_if_missing and not option_is_available(self.game_dir, option):
+            if (
+                not self.preview
+                and option.hide_if_missing
+                and not option_is_available(self.game_dir, option)
+            ):
                 LOGGER.info(
                     "Кнопка «%s» скрыта: нет %s",
                     option.title,
@@ -231,7 +236,12 @@ class LauncherWindow(QWidget):
                 self.hidden_options.append(option)
                 continue
             button = OptionButton(option)
-            button.clicked.connect(lambda _checked=False, opt=option: self._activate(opt))
+            if self.preview:
+                # Preview buttons are visual only: never launch a game or open links.
+                button.setEnabled(False)
+                button.setToolTip("Предпросмотр: действие отключено / Preview: action disabled")
+            else:
+                button.clicked.connect(lambda _checked=False, opt=option: self._activate(opt))
             button.installEventFilter(self)
             self.buttons.append(button)
             menu.addWidget(button)
@@ -250,9 +260,26 @@ class LauncherWindow(QWidget):
         # Кнопка обслуживания — для авторов сборки и продвинутых игроков.
         # Автор конфига может её скрыть: "show_tools": false.
         self._tools_button = QPushButton("Инструменты / Tools")
-        self._tools_button.clicked.connect(self._show_tools)
+        if self.preview:
+            # Keep the normal visual state, but do not connect the action.
+            self._tools_button.setToolTip(
+                "Предпросмотр: действие отключено / Preview: action disabled"
+            )
+        else:
+            self._tools_button.clicked.connect(self._show_tools)
         self._tools_button.setVisible(self.config.show_tools)
         menu.addWidget(self._tools_button)
+
+        self._mod_manager_button = QPushButton("Менеджер аддонов · BETA / Add-on manager · BETA")
+        self._mod_manager_button.setObjectName("modManagerButton")
+        if self.preview:
+            self._mod_manager_button.setToolTip(
+                "Предпросмотр: действие отключено / Preview: action disabled"
+            )
+        else:
+            self._mod_manager_button.clicked.connect(self._show_mod_manager)
+        self._mod_manager_button.setVisible(self.config.show_mod_manager)
+        menu.addWidget(self._mod_manager_button)
         menu.addStretch(1)
 
         area = QScrollArea()
@@ -282,7 +309,8 @@ class LauncherWindow(QWidget):
         self.setFixedSize(self.config.window.width, height)
 
     def _menu_height(self) -> int:
-        count = max(1, len(self.buttons)) + int(self.config.show_tools)
+        utility_buttons = int(self.config.show_tools) + int(self.config.show_mod_manager)
+        count = max(1, len(self.buttons)) + utility_buttons
         return count * theme.BUTTON_HEIGHT + max(0, count - 1) * theme.BUTTON_SPACING + 8
 
     def _available_height(self) -> int:
@@ -448,6 +476,11 @@ class LauncherWindow(QWidget):
         from .tools import ToolsDialog
 
         ToolsDialog(self.config, self).exec()
+
+    def _show_mod_manager(self):
+        from .mod_manager import AddonManagerDialog
+
+        AddonManagerDialog(self.game_dir, self).exec()
 
     def _on_release_found(self, release: ReleaseInfo) -> None:
         self.release_info = release

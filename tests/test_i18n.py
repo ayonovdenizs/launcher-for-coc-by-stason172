@@ -13,6 +13,14 @@ def test_catalog_english_and_russian():
     assert tr("Дублировать", "en") == "Duplicate"
     assert tr("Дублировать", "ru") == "Дублировать"
     assert tr("Инструменты / Tools", "ru") == "Инструменты"
+    assert tr("Предпросмотр / Preview", "en") == "Preview"
+    assert tr("Предпросмотр лаунчера", "en") == "Launcher preview"
+    assert tr("Менеджер аддонов · BETA / Add-on manager · BETA", "en") == "Add-on manager · BETA"
+    assert (
+        tr("Бета-кнопка «Менеджер аддонов» в лаунчере", "en")
+        == "Show beta add-on manager button in the launcher"
+    )
+    assert tr("Включить / Enable", "en") == "Enable"
     assert tr("C:/Моя игра/game.exe", "en") == "C:/Моя игра/game.exe"
     assert all(TEXTS.values())
 

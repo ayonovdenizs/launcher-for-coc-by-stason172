@@ -61,6 +61,7 @@ KNOWN_TOP_LEVEL = (
     "options",
     "language",
     "show_tools",
+    "show_mod_manager",
     "saves_path",
     "logs_path",
     "fsgame_path",
@@ -177,6 +178,8 @@ class LauncherConfig:
     language: str = "ru"
     #: Показывать в меню кнопку «Инструменты» (логи, диагностика, сохранения).
     show_tools: bool = True
+    #: Показывать в меню бета-менеджер локальных аддонов.
+    show_mod_manager: bool = False
     saves_path: str = "auto"
     logs_path: str = "auto"
     fsgame_path: str = "auto"
@@ -839,6 +842,9 @@ def parse_config(
         ),
         language=language,
         show_tools=_flag(mapping.get("show_tools"), "show_tools", path=path, default=True),
+        show_mod_manager=_flag(
+            mapping.get("show_mod_manager"), "show_mod_manager", path=path, default=False
+        ),
         fsgame_path=_string(mapping.get("fsgame_path"), "fsgame_path", path=path, default="auto"),
         saves_path=_string(mapping.get("saves_path"), "saves_path", path=path, default="auto"),
         logs_path=_string(mapping.get("logs_path"), "logs_path", path=path, default="auto"),
@@ -940,6 +946,10 @@ EXAMPLE_CONFIG = """// config.launcher — настройка лаунчера �
   // Кнопка «Инструменты» в меню (логи, диагностика, сохранения).
   // Инструмент автора сборки: для релиза игрокам можно поставить false.
   "show_tools": true,
+
+  // Бета-менеджер аддонов: включайте только если игрокам нужна эта функция.
+  // По умолчанию кнопка скрыта.
+  "show_mod_manager": false,
 
   "window": {
     "width": 470,        // ширина окна, 340…1100
