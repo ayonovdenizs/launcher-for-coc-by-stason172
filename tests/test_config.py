@@ -410,3 +410,31 @@ def test_show_tools_requires_boolean(tmp_path: Path) -> None:
             game_dir=tmp_path,
         )
     assert "show_tools" in error.value.message
+
+
+def test_mod_manager_button_is_hidden_by_default(tmp_path: Path) -> None:
+    config = parse_config({"options": [{"title": "Играть", "target": "a.exe"}]}, game_dir=tmp_path)
+    assert config.show_mod_manager is False
+
+
+def test_mod_manager_button_can_be_enabled(tmp_path: Path) -> None:
+    config = parse_config(
+        {
+            "show_mod_manager": True,
+            "options": [{"title": "Играть", "target": "a.exe"}],
+        },
+        game_dir=tmp_path,
+    )
+    assert config.show_mod_manager is True
+
+
+def test_mod_manager_button_requires_boolean(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as error:
+        parse_config(
+            {
+                "show_mod_manager": "yes",
+                "options": [{"title": "Играть", "target": "a.exe"}],
+            },
+            game_dir=tmp_path,
+        )
+    assert "show_mod_manager" in error.value.message

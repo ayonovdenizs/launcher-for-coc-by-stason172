@@ -103,6 +103,7 @@ class ToolsDialog(QDialog):
             ("Восстановить сохранения", "Restore saves", self.restore),
             ("Очистить кэш загрузок", "Clean download cache", self.clean),
             ("Обновить сам лаунчер", "Update launcher itself", self.update_launcher),
+            ("Упаковать ZIP аддона", "Package add-on ZIP", self.package_addon),
             ("О программе", "About", self.about),
         ]:
             button = QPushButton()
@@ -235,6 +236,26 @@ class ToolsDialog(QDialog):
             == QMessageBox.StandardButton.Yes
         ):
             self.output.setPlainText(str(cleanup(self.config.game_dir)))
+
+    def package_addon(self):
+        from .mod_manager import AddonPackageDialog
+
+        dialog = AddonPackageDialog(self)
+        accepted = dialog.exec() == QDialog.DialogCode.Accepted
+        values = dialog.package_values.copy() if dialog.package_values else None
+        dialog.deleteLater()
+        if not accepted or not values:
+            return
+        from ..mod_manager import package_addon
+
+        self.work(
+            lambda: package_addon(**values),
+            self.package_created,
+        )
+
+    def package_created(self, path):
+        self.output.setPlainText(str(path))
+        QMessageBox.information(self, "Аддон упакован / Add-on packaged", str(path))
 
     def about(self):
         QMessageBox.about(self, "About", f"Launcher CoC {app_version()}\n{AUTHOR}\nMIT\n{REPO_URL}")

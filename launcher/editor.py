@@ -30,12 +30,14 @@ def create_editor():
     from .ui.editor_style import EditorBackdrop
     from .ui.main_window import _TitleBar
     from .ui.messages import QMessageBox
+    from .ui.preview import LauncherPreviewDialog
     from .ui.widgets import TitleBarButton
 
     class Editor(QMainWindow):
         def __init__(self):
             super().__init__()
             self.path = None
+            self.preview_dialog = None
             self.setWindowTitle("Launcher Config Editor — отдельное приложение")
             self.resize(960, 820)
             self.setMinimumSize(760, 680)
@@ -92,11 +94,14 @@ def create_editor():
                 ("Новый / New", self.new),
                 ("Открыть / Open", self.open),
                 ("Проверить / Validate", self.validate),
+                ("Предпросмотр / Preview", self.open_preview),
                 ("Сохранить как / Save as", self.save),
             ]:
                 button = QPushButton(title)
                 if callback == self.save:
                     button.setObjectName("primaryAction")
+                elif callback == self.open_preview:
+                    button.setObjectName("previewAction")
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.clicked.connect(lambda checked=False, cb=callback: self.guard(cb))
                 bar.addWidget(button)
@@ -123,9 +128,13 @@ def create_editor():
             self.translate()
 
         def translate(self):
+            from .i18n import tr
             from .ui.localization import apply_language
 
-            apply_language(self, self.ui_language.currentData())
+            selected_language = self.ui_language.currentData()
+            apply_language(self, selected_language)
+            if self.preview_dialog is not None:
+                self.preview_dialog.setWindowTitle(tr("Предпросмотр лаунчера", selected_language))
 
         def guard(self, callback):
             try:
@@ -216,6 +225,22 @@ def create_editor():
         def validate(self):
             _, config = self.data()
             QMessageBox.information(self, "Validate", "\n".join(config.warnings) or "OK")
+
+        def open_preview(self):
+            if self.preview_dialog is None:
+                self.preview_dialog = LauncherPreviewDialog(
+                    lambda: self.guard(self.refresh_preview), self
+                )
+            self.refresh_preview()
+            self.preview_dialog.show()
+            self.preview_dialog.raise_()
+            self.preview_dialog.activateWindow()
+
+        def refresh_preview(self):
+            from .ui.preview import render_launcher_preview
+
+            _, config = self.data()
+            self.preview_dialog.set_preview(render_launcher_preview(config))
 
         def save(self):
             data, _ = self.data()

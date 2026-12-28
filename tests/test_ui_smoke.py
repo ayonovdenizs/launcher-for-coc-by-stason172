@@ -274,6 +274,104 @@ def test_editor_uses_launcher_theme(application):
     panel.close()
 
 
+def test_launcher_preview_mode_disables_actions_and_shows_hidden_options(application, tmp_path):
+    from launcher.config import parse_config
+
+    config = parse_config(
+        {
+            "game": {"executable": "missing.exe"},
+            "options": [
+                {
+                    "title": "Играть",
+                    "target": "missing.exe",
+                    "hide_if_missing": True,
+                }
+            ],
+        },
+        path=tmp_path / "config.launcher",
+        game_dir=tmp_path,
+    )
+    preview = LauncherWindow(config, preview=True)
+    try:
+        assert [button.option.title for button in preview.buttons] == ["Играть"]
+        assert not preview.buttons[0].isEnabled()
+        assert preview._tools_button.isEnabled()  # retain the launcher appearance
+        calls = []
+        preview._show_tools = lambda: calls.append(True)
+        preview._tools_button.click()
+        assert calls == []  # preview mode does not connect the action
+    finally:
+        preview.close()
+
+
+def test_render_launcher_preview_restores_editor_state(application, tmp_path):
+    from launcher.config import parse_config
+    from launcher.i18n import language, set_language
+    from launcher.ui.preview import render_launcher_preview
+
+    previous_accent = theme.ACCENT
+    previous_language = language()
+    set_language("en")
+    config = parse_config(
+        {
+            "name": "Unsaved preview",
+            "accent": "#3f7d5a",
+            "window": {"width": 520, "hero_height": 100},
+            "game": {"executable": "missing.exe"},
+            "options": [
+                {
+                    "title": "Hidden in game",
+                    "target": "missing.exe",
+                    "hide_if_missing": True,
+                }
+            ],
+        },
+        path=tmp_path / "config.launcher",
+        game_dir=tmp_path,
+    )
+    try:
+        image = render_launcher_preview(config)
+        assert not image.isNull()
+        assert image.width() == 520
+        assert previous_accent == theme.ACCENT
+        assert language() == "en"
+    finally:
+        theme.set_accent(previous_accent)
+        set_language(previous_language)
+
+
+def test_editor_preview_button_refreshes_unsaved_settings(application):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QPushButton
+
+    from launcher.editor import create_editor
+    from launcher.editor_document import new_document
+
+    editor = create_editor()
+    editor.show()
+    QCoreApplication.processEvents()
+    try:
+        editor.form.sections[0].inputs["name"].setText("Unsaved preview")
+        editor.form.sections[1].inputs["window.width"].setValue(520)
+        button = editor.findChild(QPushButton, "previewAction")
+        assert button is not None
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        QCoreApplication.processEvents()
+        assert editor.preview_dialog is not None
+        assert editor.preview_dialog.isVisible()
+        assert editor.preview_dialog._source_pixmap.width() == 520
+
+        editor.form.sections[1].inputs["window.width"].setValue(580)
+        QTest.mouseClick(editor.preview_dialog.refresh_button, Qt.MouseButton.LeftButton)
+        QCoreApplication.processEvents()
+        assert editor.preview_dialog._source_pixmap.width() == 580
+    finally:
+        if editor.preview_dialog is not None:
+            editor.preview_dialog.close()
+        editor.load(new_document())
+        editor.close()
+
+
 def test_editor_forms_cover_config_and_options(application, tmp_path):
     from launcher.config import example_config_text, loads_jsonc, parse_config
     from launcher.ui.config_form import ConfigForm
@@ -408,6 +506,54 @@ def test_tools_button_can_be_hidden(application, game_dir: Path) -> None:
         hidden.close()
 
 
+def test_addon_manager_dialog_shows_beta_and_file_conflicts(application, game_dir: Path) -> None:
+    from launcher.mod_manager import AddonManager
+    from launcher.ui.mod_manager import AddonManagerDialog
+
+    for addon_id, content in (("first", "one"), ("second", "two")):
+        target = game_dir / "MODS" / addon_id / "gamedata" / "shared.ltx"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    AddonManager(game_dir).enable("first")
+
+    dialog = AddonManagerDialog(game_dir)
+    try:
+        assert "BETA" in dialog.windowTitle()
+        second_row = next(
+            row
+            for row in range(dialog.table.rowCount())
+            if dialog.table.item(row, 4).text() == "second"
+        )
+        dialog.table.selectRow(second_row)
+        assert "gamedata/shared.ltx" in dialog.details.toPlainText()
+        assert dialog.enable_button.isEnabled()
+    finally:
+        dialog.close()
+
+
+def test_mod_manager_button_is_opt_in(application, game_dir: Path) -> None:
+    from launcher.config import parse_config
+
+    payload = {"game": {"executable": "game.exe"}, "options": [{"title": "Играть"}]}
+    hidden = LauncherWindow(parse_config(payload, game_dir=game_dir))
+    try:
+        hidden.show()
+        QCoreApplication.processEvents()
+        assert not hidden._mod_manager_button.isVisible()
+    finally:
+        hidden.close()
+
+    shown_config = parse_config({**payload, "show_mod_manager": True}, game_dir=game_dir)
+    shown = LauncherWindow(shown_config)
+    try:
+        shown.show()
+        QCoreApplication.processEvents()
+        assert shown._mod_manager_button.isVisible()
+        assert "BETA" in shown._mod_manager_button.text()
+    finally:
+        shown.close()
+
+
 def test_editor_checkbox_shows_state(application):
     """Чекбоксы редактора рисуют галочку и подпись состояния контрастно."""
     from launcher.ui.widgets import CheckField
@@ -480,3 +626,8 @@ def test_editor_form_saves_show_tools(application, tmp_path):
     data = form.data()
     assert data["show_tools"] is False
     assert parse_config(data, game_dir=tmp_path).show_tools is False
+    assert not form.sections[0].inputs["show_mod_manager"].isChecked()
+    form.sections[0].inputs["show_mod_manager"].setChecked(True)
+    data = form.data()
+    assert data["show_mod_manager"] is True
+    assert parse_config(data, game_dir=tmp_path).show_mod_manager is True
